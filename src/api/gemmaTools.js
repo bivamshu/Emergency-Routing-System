@@ -145,10 +145,11 @@ export function runToolBundle(question, packet, registry = {}) {
 /**
  * Normalize any model/local output into the Phase 3 recommendation schema.
  */
-export function normalizeRecommendation(raw, packet) {
+export function normalizeRecommendation(raw, packet, { conversational = false } = {}) {
   const options = packet?.engineOptions || [];
   const base = {
     summary: raw?.summary || 'No summary provided.',
+    chatText: raw?.chatText || raw?.summary || '',
     priorities: Array.isArray(raw?.priorities) ? raw.priorities : [],
     actions: Array.isArray(raw?.actions) ? raw.actions : [],
     engineOptionIdsCited: Array.isArray(raw?.engineOptionIdsCited)
@@ -162,25 +163,44 @@ export function normalizeRecommendation(raw, packet) {
     refusalReason: raw?.refusalReason || null,
   };
 
-  // Attach confirmable dispatch actions
-  base.confirmableActions = (base.actions || [])
-    .filter((a) => a.assetId)
-    .map((a) => ({
-      id: `confirm-${a.step}-${a.assetId}`,
+  // Prefer explicit confirmableActions from conversational builder
+  if (Array.isArray(raw?.confirmableActions) && raw.confirmableActions.length) {
+    base.confirmableActions = raw.confirmableActions.map((a, i) => ({
+      id: a.id || `confirm-${i}-${a.assetId}`,
       type: 'dispatch_asset',
-      label: `Confirm: ${a.action}`,
+      label: a.label || `Confirm: ${a.assetId}`,
       assetId: a.assetId,
-      incidentId: packet?.focusIncident?.id || null,
+      incidentId: a.incidentId || packet?.focusIncident?.id || null,
       engineOptionId: a.engineOptionId || null,
       citeMetrics: a.citeMetrics || {},
       status: 'pending',
     }));
+  } else {
+    base.confirmableActions = (base.actions || [])
+      .filter((a) => a.assetId)
+      .map((a) => ({
+        id: `confirm-${a.step}-${a.assetId}`,
+        type: 'dispatch_asset',
+        label: `Confirm: ${a.action}`,
+        assetId: a.assetId,
+        incidentId: packet?.focusIncident?.id || null,
+        engineOptionId: a.engineOptionId || null,
+        citeMetrics: a.citeMetrics || {},
+        status: 'pending',
+      }));
+  }
 
-  if (!options.length && !base.refused) {
+  // Conversational chat may answer without engine options; only hard-refuse structured mode
+  if (!options.length && !base.refused && !conversational && !raw?.chatText) {
     base.refused = true;
     base.refusalReason = 'engineOptions empty — cannot ground recommendation';
     base.insufficientData = [...base.insufficientData, 'engineOptions empty'];
     base.confidence = Math.min(base.confidence, 0.25);
+  } else if (!options.length && conversational) {
+    base.insufficientData = [
+      ...base.insufficientData,
+      'engineOptions thin — answered from incidents/fleet/registry',
+    ];
   }
 
   return base;

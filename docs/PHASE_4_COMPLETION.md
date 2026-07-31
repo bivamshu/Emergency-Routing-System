@@ -1,4 +1,4 @@
-# Margadarshan — Phase 4 Completion
+# UddharMarga — Phase 4 Completion
 
 **Date:** 2026-07-31  
 **App version:** 0.5.0  
@@ -71,7 +71,7 @@ Switch via the **header identity dropdown**. Sidebar nav and actions filter by `
 - `src/data/demoUsers.js`, `src/context/AuthContext.jsx`
 - `src/api/ingestAdapters.js`
 - `src/pages/cop/{IngestConsole,LogisticsBoard,ProvincialBoard,EocTimeline}.jsx`
-- Offline queue in `VolunteerReport.jsx` (`margadarshan-offline-reports`)
+- Offline queue in `VolunteerReport.jsx` (`uddharmarga-offline-reports`)
 
 ---
 

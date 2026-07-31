@@ -5,7 +5,7 @@ export const INTEGRATION_PATHWAYS = [
     org: 'NEOC / MoHA',
     process: 'National SITREP cycle',
     cadence: 'Every 6 hours during Level-III+',
-    margadarshanRole:
+    uddharmargaRole:
       'Export context packet + engine options as annex to SITREP; humans retain command authority',
     status: 'aligned_demo',
     touchpoints: ['Dashboard Gemma brief', '/timeline', '/audit'],
@@ -15,7 +15,7 @@ export const INTEGRATION_PATHWAYS = [
     org: 'HEOC / MoHP',
     process: 'Hospital surge & medevac prioritization',
     cadence: 'Continuous during mass-casualty',
-    margadarshanRole:
+    uddharmargaRole:
       'HEOC board + oxygen/ICU capability search; confirmable ambulance/heli actions only',
     status: 'aligned_demo',
     touchpoints: ['/health-board', '/capability-search', '/logistics'],
@@ -25,7 +25,7 @@ export const INTEGRATION_PATHWAYS = [
     org: 'District Administration (CDO)',
     process: 'District EOC tasking & road corridor status',
     cadence: 'Per incident / shift handover',
-    margadarshanRole:
+    uddharmargaRole:
       'Scoped provincial queue; field reports update road segments; CDO confirms dispatch',
     status: 'aligned_demo',
     touchpoints: ['/provincial', '/volunteer-report', '/district'],
@@ -35,7 +35,7 @@ export const INTEGRATION_PATHWAYS = [
     org: 'NDRRMA',
     process: 'After-action & preparedness learning',
     cadence: 'Post-event / quarterly drill',
-    margadarshanRole:
+    uddharmargaRole:
       'After-action analytics: groundedness, conversion, agency coverage → preparedness gaps',
     status: 'aligned_demo',
     touchpoints: ['/after-action', '/eval', '/audit'],
@@ -45,7 +45,7 @@ export const INTEGRATION_PATHWAYS = [
     org: 'UNICEF Nepal (external partner)',
     process: 'Scheduled multi-agency tabletop drill',
     cadence: 'Quarterly (demo)',
-    margadarshanRole:
+    uddharmargaRole:
       'Partner identity runs registry query → Gemma plan → human confirm; logged in audit',
     status: 'drill_ready',
     touchpoints: ['/partner-drill', '/agency-portal', '/capability-search'],

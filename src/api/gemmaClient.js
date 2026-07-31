@@ -19,6 +19,9 @@ export async function askGemma({
   contextPacket,
   registry = {},
   source = 'unknown',
+  vehicles = [],
+  pagePath = '/',
+  mode = 'chat',
 } = {}) {
   if (!question?.trim()) {
     throw new Error('Question is required');
@@ -46,28 +49,46 @@ export async function askGemma({
             agencies: registry.agencies || [],
           },
           source,
+          pagePath,
+          mode,
         }),
       });
 
       if (!res.ok) {
-        // 404 = no BFF mounted — fall through to local
         if (res.status === 404) continue;
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.error || `Gemma BFF error ${res.status}`);
       }
 
       const data = await res.json();
+      // Always enrich with local conversational chatText for ChatGPT-style UX
+      const local = await runLocalGemma({
+        question,
+        contextPacket,
+        registry,
+        vehicles,
+        pagePath,
+        mode: 'chat',
+      });
+      const rec = normalizeRecommendation(
+        {
+          ...data.recommendation,
+          chatText:
+            data.recommendation?.chatText ||
+            local.chatText ||
+            data.recommendation?.summary,
+        },
+        contextPacket,
+        { conversational: true }
+      );
       return {
         ...data,
-        recommendation: normalizeRecommendation(
-          data.recommendation,
-          contextPacket
-        ),
+        recommendation: rec,
+        chatText: rec.chatText,
         source,
-        via: 'bff',
+        via: 'bff+local-chat',
       };
     } catch (err) {
-      // Network failure on /api → try local
       if (url.startsWith('/api')) {
         console.info('[gemmaClient] BFF unavailable, using local provider:', err.message);
         break;
@@ -76,7 +97,14 @@ export async function askGemma({
     }
   }
 
-  const local = await runLocalGemma({ question, contextPacket, registry });
+  const local = await runLocalGemma({
+    question,
+    contextPacket,
+    registry,
+    vehicles,
+    pagePath,
+    mode,
+  });
   return { ...local, source, via: 'local' };
 }
 

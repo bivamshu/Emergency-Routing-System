@@ -97,7 +97,7 @@ export default function Sidebar() {
             <ShieldAlert className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="font-bold text-sm tracking-wide text-slate-100">Margadarshan</h1>
+            <h1 className="font-bold text-sm tracking-wide text-slate-100">UddharMarga</h1>
             <p className="text-[10px] text-blue-400 font-mono tracking-wider">
               COP · NEPAL · v0.6.0
             </p>

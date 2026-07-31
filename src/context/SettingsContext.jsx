@@ -1,7 +1,7 @@
 // src/context/SettingsContext.jsx
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const STORAGE_KEY = 'margadarshan-settings';
+const STORAGE_KEY = 'uddharmarga-settings';
 
 export const DEFAULT_SETTINGS = {
   emailAlerts: true,

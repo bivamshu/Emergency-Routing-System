@@ -1,7 +1,7 @@
 // src/pages/Incidents.jsx
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldAlert, MapPin, Building2, Radio, Navigation } from 'lucide-react';
+import { ShieldAlert, MapPin, Building2, Radio, Navigation, FileDown } from 'lucide-react';
 import { useEmergency, useMapState } from '../hooks/useEmergency';
 import { useGemma } from '../hooks/useGemma';
 import GemmaRecommendation from '../components/emergency/GemmaRecommendation';
@@ -9,12 +9,21 @@ import { useAuth } from '../context/AuthContext';
 import IncidentFormModal from '../components/emergency/IncidentFormModal';
 import { useSettings } from '../context/SettingsContext';
 import { notifyOperator } from '../utils/notify';
+import {
+  generateIncidentHierarchyPdfs,
+  REPORT_LEVELS,
+} from '../api/incidentReportPdf';
 
 export default function Incidents() {
   const navigate = useNavigate();
   const {
     allIncidents,
     vehicles,
+    hospitals,
+    assets,
+    roadSegments,
+    casualtyReports,
+    getContextPacketForIncident,
     selectedIncident,
     setSelectedIncident,
     dispatchVehicle,
@@ -30,6 +39,8 @@ export default function Incidents() {
   const [editIncident, setEditIncident] = useState(null);
   const [dispatchPick, setDispatchPick] = useState(null);
   const [pickedVehicleId, setPickedVehicleId] = useState('');
+  const [reportIncident, setReportIncident] = useState(null);
+  const [reportBusy, setReportBusy] = useState(false);
 
   const incidents = useMemo(
     () => filterIncidents(allIncidents),
@@ -126,9 +137,43 @@ export default function Incidents() {
     setShowAiPanel(true);
     const q = `Analyze ${inc.id} (${inc.type}) at ${inc.locationName}. Recommend confirmable next actions using engine options.`;
     try {
-      await ask(q, { source: 'incidents-ai-rec' });
+      await ask(q, { source: 'incidents-ai-rec', pagePath: '/incidents', mode: 'chat' });
     } catch {
       /* error surfaced via useGemma */
+    }
+  };
+
+  const handleGenerateReports = (levels) => {
+    if (!reportIncident) return;
+    setReportBusy(true);
+    try {
+      const packet =
+        typeof getContextPacketForIncident === 'function'
+          ? getContextPacketForIncident(reportIncident.id)
+          : null;
+      const { files } = generateIncidentHierarchyPdfs(
+        reportIncident,
+        {
+          hospitals,
+          vehicles,
+          assets,
+          roads: roadSegments || packet?.roads || packet?.roadSegments || [],
+          engineOptions: packet?.engineOptions || [],
+          casualtyReports,
+        },
+        { levels }
+      );
+      notifyOperator(settings, {
+        title: 'Hierarchy reports ready',
+        body: `${reportIncident.id}: ${files.join(', ')}`,
+        tone: 'info',
+      });
+      showToast(`Downloaded ${files.length} PDF(s)`);
+      setReportIncident(null);
+    } catch (err) {
+      showToast(err.message || 'PDF generation failed');
+    } finally {
+      setReportBusy(false);
     }
   };
 
@@ -265,6 +310,14 @@ export default function Incidents() {
                 className="bg-purple-900/30 hover:bg-purple-900/50 text-purple-300 text-xs font-semibold py-2 rounded-xl border border-purple-500/30 transition-colors"
               >
                 AI Rec.
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportIncident(inc)}
+                className="col-span-2 flex items-center justify-center gap-1.5 bg-cyan-950/40 hover:bg-cyan-900/50 text-cyan-300 text-xs font-semibold py-2 rounded-xl border border-cyan-700/40 transition-colors"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                Generate report
               </button>
               {inc.status !== 'Closed' && (
                 <button
@@ -415,6 +468,80 @@ export default function Incidents() {
         mode="edit"
         onClose={() => setEditIncident(null)}
       />
+
+      {reportIncident && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 space-y-3 text-xs shadow-2xl">
+            <h3 className="text-sm font-bold flex items-center gap-2">
+              <FileDown className="w-4 h-4 text-cyan-400" />
+              Hierarchy PDFs · {reportIncident.id}
+            </h3>
+            <p className="text-slate-400 leading-relaxed">
+              Gemma-assisted sitreps for NEOC, District CDO, HEOC, and field teams.
+              Downloads use live COP session data for this incident.
+            </p>
+            <ul className="space-y-1 text-slate-300">
+              {REPORT_LEVELS.map((l) => (
+                <li key={l.id} className="flex justify-between gap-2 border-b border-slate-800/80 py-1.5">
+                  <span className="font-medium">{l.title}</span>
+                  <span className="text-slate-500 truncate">{l.audience}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                disabled={reportBusy}
+                onClick={() => handleGenerateReports(['neoc'])}
+                className="py-2 rounded-xl border border-slate-700 hover:bg-slate-800 disabled:opacity-50"
+              >
+                NEOC only
+              </button>
+              <button
+                type="button"
+                disabled={reportBusy}
+                onClick={() => handleGenerateReports(['cdo'])}
+                className="py-2 rounded-xl border border-slate-700 hover:bg-slate-800 disabled:opacity-50"
+              >
+                CDO only
+              </button>
+              <button
+                type="button"
+                disabled={reportBusy}
+                onClick={() => handleGenerateReports(['heoc'])}
+                className="py-2 rounded-xl border border-slate-700 hover:bg-slate-800 disabled:opacity-50"
+              >
+                HEOC only
+              </button>
+              <button
+                type="button"
+                disabled={reportBusy}
+                onClick={() => handleGenerateReports(['field'])}
+                className="py-2 rounded-xl border border-slate-700 hover:bg-slate-800 disabled:opacity-50"
+              >
+                Field only
+              </button>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setReportIncident(null)}
+                className="flex-1 py-2 rounded-xl border border-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={reportBusy}
+                onClick={() => handleGenerateReports()}
+                className="flex-1 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold disabled:opacity-50"
+              >
+                {reportBusy ? 'Generating…' : 'Download all 4'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {dispatchPick && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">

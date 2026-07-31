@@ -1,7 +1,7 @@
 // src/context/AuditContext.jsx
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-const STORAGE_KEY = 'margadarshan-gemma-audit';
+const STORAGE_KEY = 'uddharmarga-gemma-audit';
 
 function loadAudit() {
   try {

@@ -1,8 +1,8 @@
-# Margadarshan — Common Operational Picture Roadmap
+# UddharMarga — Common Operational Picture Roadmap
 
 **Vision:** An AI-powered Common Operational Picture (COP) for Nepal’s disaster response system — not a replacement for MoHA, NEOC, NDRRMA, district CDOs, or local governments, but a shared real-time coordination layer that turns fragmented phone calls, radio, chat apps, and spreadsheets into one operational picture.
 
-**Working title:** Route Intelligence / Margadarshan  
+**Working title:** Route Intelligence / UddharMarga  
 **Primary AI:** Gemma (operations analyst — synthesizes; does not replace dispatchers)  
 **Core principle:** Route math and optimization engines compute; Gemma explains, prioritizes, and recommends.
 
@@ -45,13 +45,13 @@ Every organization has pieces of information. Almost no one has a **complete rea
 - Where are bulldozers?
 - Which shelters are full?
 
-Today those answers are consolidated manually across agencies. Margadarshan’s job is to present them as a single COP, with Gemma as the analyst that turns GIS + resources + priorities into coherent next steps.
+Today those answers are consolidated manually across agencies. UddharMarga’s job is to present them as a single COP, with Gemma as the analyst that turns GIS + resources + priorities into coherent next steps.
 
 ---
 
 ## 2. Target Stakeholders (Who Uses What)
 
-| Stakeholder | Role in response | Margadarshan surface |
+| Stakeholder | Role in response | UddharMarga surface |
 |-------------|------------------|----------------------|
 | MoHA | National coordination, emergency declaration | National Dashboard |
 | NEOC | Situational awareness, SAR, resource tracking | Primary COP console (closest product fit today) |
@@ -314,4 +314,4 @@ Deliverables:
 
 ## 9. One-Line North Star
 
-**Margadarshan is Nepal’s AI-assisted Common Operational Picture: a National Resource Registry and optimization layer whose answers are spoken by Gemma, confirmed by humans, and shared across the EOC hierarchy.**
+**UddharMarga is Nepal’s AI-assisted Common Operational Picture: a National Resource Registry and optimization layer whose answers are spoken by Gemma, confirmed by humans, and shared across the EOC hierarchy.**

@@ -8,7 +8,7 @@ import {
   roleAwareBriefPrompt,
 } from '../data/demoUsers';
 
-const STORAGE_KEY = 'margadarshan-auth-user';
+const STORAGE_KEY = 'uddharmarga-auth-user';
 
 function loadUser() {
   try {

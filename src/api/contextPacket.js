@@ -247,7 +247,7 @@ function summarizeRanked(a) {
 export function buildGemmaPromptTemplate(packet, operatorQuestion) {
   return {
     system: [
-      "You are an operations analyst for Margadarshan, Nepal's emergency Common Operational Picture.",
+      "You are an operations analyst for UddharMarga, Nepal's emergency Common Operational Picture.",
       'You advise NEOC / CDO dispatchers. You do not invent assets, roads, or capacities.',
       'ONLY recommend from contextPacket.engineOptions and contextPacket.optimization.',
       'Every answer must reference engineOptions (ranked). Do not produce a plan with an empty options array.',

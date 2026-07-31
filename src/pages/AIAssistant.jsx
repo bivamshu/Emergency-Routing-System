@@ -1,6 +1,7 @@
 // src/pages/AIAssistant.jsx
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Send, Settings, FileJson } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useEmergency } from '../hooks/useEmergency';
 import { useSettings } from '../context/SettingsContext';
 import { useGemma } from '../hooks/useGemma';
@@ -17,6 +18,7 @@ const SUGGESTED_PROMPTS = [
 ];
 
 export default function AIAssistant() {
+  const location = useLocation();
   const { getContextPacket, allIncidents, assets, vehicles, selectedIncident } =
     useEmergency();
   const { settings } = useSettings();
@@ -76,7 +78,11 @@ export default function AIAssistant() {
     setInputValue('');
 
     try {
-      const result = await ask(text, { source: 'ai-assistant' });
+      const result = await ask(text, {
+        source: 'ai-assistant',
+        pagePath: location.pathname,
+        mode: 'chat',
+      });
       setMessages((prev) => [
         ...prev,
         {
@@ -88,6 +94,10 @@ export default function AIAssistant() {
             hour12: false,
           }),
           result,
+          text:
+            result.chatText ||
+            result.recommendation?.chatText ||
+            result.recommendation?.summary,
         },
       ]);
     } catch (err) {
@@ -241,7 +251,7 @@ export default function AIAssistant() {
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Ask Gemma — grounded on engineOptions + registry tools…"
+            placeholder="Ask like ChatGPT — e.g. landslide at Melamchi, generate a response plan…"
             className="flex-1 bg-slate-900/80 border border-slate-800 rounded-xl px-4 py-3 text-xs focus:outline-none focus:border-blue-500/80"
           />
           <button

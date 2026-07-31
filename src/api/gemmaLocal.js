@@ -1,41 +1,90 @@
 /**
- * Local Gemma-equivalent provider — packet + tools + synthesizer.
- * Always available; used when no remote model is configured.
+ * Local Gemma-equivalent provider — packet + tools + conversational synthesizer.
  */
 import { synthesizeFromPacket, buildGemmaPromptTemplate } from './contextPacket';
 import { runToolBundle, normalizeRecommendation } from './gemmaTools';
+import { buildConversationalReply } from './gemmaChat';
 
-export async function runLocalGemma({ question, contextPacket, registry = {} }) {
+export async function runLocalGemma({
+  question,
+  contextPacket,
+  registry = {},
+  vehicles = [],
+  pagePath = '/',
+  mode = 'chat', // 'chat' | 'structured'
+} = {}) {
   const started = Date.now();
+  const packet = contextPacket || {};
 
-  if (!contextPacket?.engineOptions?.length) {
+  // Always produce a ChatGPT-style reply for the omnipresent chatbot
+  if (mode === 'chat') {
+    const conversation = buildConversationalReply({
+      question,
+      contextPacket: packet,
+      registry,
+      vehicles,
+      pagePath,
+    });
+    const toolResults = runToolBundle(question, packet, registry);
     return {
       provider: 'local',
-      model: 'packet-synthesizer',
-      recommendation: normalizeRecommendation(
-        {
-          summary: 'Refusing: no engine options in context packet.',
-          priorities: [],
-          actions: [],
-          insufficientData: ['engineOptions empty'],
-          confidence: 0.15,
-          refused: true,
-          refusalReason: 'Missing optimization engineOptions',
-        },
-        contextPacket || {}
-      ),
-      toolResults: [],
+      model: 'gemma-chat-synthesizer',
+      recommendation: normalizeRecommendation(conversation, packet, {
+        conversational: true,
+      }),
+      toolResults,
       prompt: null,
       latencyMs: Date.now() - started,
+      chatText: conversation.chatText,
     };
   }
 
-  const toolResults = runToolBundle(question, contextPacket, registry);
-  const synthesis = synthesizeFromPacket(contextPacket, question);
-  const recommendation = normalizeRecommendation(synthesis, contextPacket);
+  if (!packet.engineOptions?.length) {
+    const conversation = buildConversationalReply({
+      question,
+      contextPacket: packet,
+      registry,
+      vehicles,
+      pagePath,
+    });
+    return {
+      provider: 'local',
+      model: 'gemma-chat-synthesizer',
+      recommendation: normalizeRecommendation(conversation, packet, {
+        conversational: true,
+      }),
+      toolResults: [],
+      prompt: null,
+      latencyMs: Date.now() - started,
+      chatText: conversation.chatText,
+    };
+  }
+
+  const toolResults = runToolBundle(question, packet, registry);
+  const synthesis = synthesizeFromPacket(packet, question);
+  const conversation = buildConversationalReply({
+    question,
+    contextPacket: packet,
+    registry,
+    vehicles,
+    pagePath,
+  });
+  // Merge: prefer conversational chatText, keep structured actions from synthesis when richer
+  const merged = {
+    ...synthesis,
+    chatText: conversation.chatText,
+    summary: conversation.chatText.split('\n').find((l) => l.trim()) || synthesis.summary,
+    confirmableActions:
+      (synthesis.actions || []).length >= (conversation.actions || []).length
+        ? undefined
+        : conversation.confirmableActions,
+  };
+  const recommendation = normalizeRecommendation(merged, packet, {
+    conversational: true,
+  });
   const prompt = buildGemmaPromptTemplate(
     {
-      ...contextPacket,
+      ...packet,
       toolResults,
     },
     question
@@ -48,5 +97,6 @@ export async function runLocalGemma({ question, contextPacket, registry = {} }) 
     toolResults,
     prompt,
     latencyMs: Date.now() - started,
+    chatText: conversation.chatText,
   };
 }

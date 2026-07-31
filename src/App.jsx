@@ -28,6 +28,7 @@ import EocTimeline from './pages/cop/EocTimeline';
 import AgencyPortal from './pages/cop/AgencyPortal';
 import CapabilitySearch from './pages/cop/CapabilitySearch';
 import AfterActionBoard from './pages/cop/AfterActionBoard';
+import FloatingGemmaChat from './components/common/FloatingGemmaChat';
 
 export default function App() {
   return (
@@ -63,6 +64,7 @@ export default function App() {
             <Route path="/audit" element={<AuditLog />} />
           </Routes>
           <DemoWalkthrough />
+          <FloatingGemmaChat />
         </main>
       </div>
     </div>

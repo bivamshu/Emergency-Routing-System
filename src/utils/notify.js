@@ -59,7 +59,7 @@ export function notifyOperator(settings = {}, { title, body = '', tone = 'info' 
   if (settings.smsDispatch) channel.push('sms');
   if (channel.length) {
     try {
-      const key = 'margadarshan-notify-log';
+      const key = 'uddharmarga-notify-log';
       const prev = JSON.parse(localStorage.getItem(key) || '[]');
       const row = {
         at: new Date().toISOString(),
@@ -69,7 +69,7 @@ export function notifyOperator(settings = {}, { title, body = '', tone = 'info' 
         tone,
       };
       localStorage.setItem(key, JSON.stringify([row, ...prev].slice(0, 40)));
-      window.dispatchEvent(new CustomEvent('margadarshan-notify', { detail: row }));
+      window.dispatchEvent(new CustomEvent('uddharmarga-notify', { detail: row }));
     } catch {
       /* ignore */
     }
@@ -80,12 +80,12 @@ export function notifyOperator(settings = {}, { title, body = '', tone = 'info' 
 
 export function readNotifyLog() {
   try {
-    return JSON.parse(localStorage.getItem('margadarshan-notify-log') || '[]');
+    return JSON.parse(localStorage.getItem('uddharmarga-notify-log') || '[]');
   } catch {
     return [];
   }
 }
 
 export function clearNotifyLog() {
-  localStorage.removeItem('margadarshan-notify-log');
+  localStorage.removeItem('uddharmarga-notify-log');
 }

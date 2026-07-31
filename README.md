@@ -1,4 +1,4 @@
-# Margadarshan — Route Intelligence / COP
+# UddharMarga — Route Intelligence / COP
 
 Nepal-focused **AI-assisted Common Operational Picture** prototype (Vite + React + Leaflet).
 

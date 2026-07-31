@@ -20,8 +20,8 @@ export default function Settings() {
 
   useEffect(() => {
     const onLog = () => setLog(readNotifyLog());
-    window.addEventListener('margadarshan-notify', onLog);
-    return () => window.removeEventListener('margadarshan-notify', onLog);
+    window.addEventListener('uddharmarga-notify', onLog);
+    return () => window.removeEventListener('uddharmarga-notify', onLog);
   }, []);
 
   const flash = (msg) => {

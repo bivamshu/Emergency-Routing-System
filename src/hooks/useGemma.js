@@ -12,6 +12,7 @@ export function useGemma() {
     getContextPacket,
     assets,
     agencies,
+    vehicles,
     selectedIncident,
     dispatchAsset,
   } = useEmergency();
@@ -29,7 +30,10 @@ export function useGemma() {
   }, []);
 
   const ask = useCallback(
-    async (question, { source = 'ui', contextPacket: overridePacket } = {}) => {
+    async (
+      question,
+      { source = 'ui', contextPacket: overridePacket, pagePath = '/', mode = 'chat' } = {}
+    ) => {
       setLoading(true);
       setError(null);
       try {
@@ -39,6 +43,9 @@ export function useGemma() {
           contextPacket,
           registry: { assets, agencies },
           source,
+          vehicles,
+          pagePath,
+          mode,
         });
 
         logRecommendation({
@@ -64,7 +71,7 @@ export function useGemma() {
         setLoading(false);
       }
     },
-    [getContextPacket, assets, agencies, logRecommendation]
+    [getContextPacket, assets, agencies, vehicles, logRecommendation]
   );
 
   const confirmAction = useCallback(

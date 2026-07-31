@@ -61,7 +61,26 @@ export default function GemmaRecommendation({
           </div>
         )}
 
-        <p className="text-slate-100 font-medium leading-relaxed">{rec.summary}</p>
+        {(rec.chatText || result.chatText) &&
+        (rec.chatText || result.chatText) !== rec.summary ? (
+          <div className="text-slate-200 leading-relaxed whitespace-pre-wrap">
+            {String(rec.chatText || result.chatText)
+              .split(/(\*\*[^*]+\*\*)/g)
+              .map((part, i) =>
+                part.startsWith('**') && part.endsWith('**') ? (
+                  <strong key={i} className="font-semibold text-slate-50">
+                    {part.slice(2, -2)}
+                  </strong>
+                ) : (
+                  <span key={i}>{part}</span>
+                )
+              )}
+          </div>
+        ) : (
+          <p className="text-slate-100 font-medium leading-relaxed whitespace-pre-wrap">
+            {rec.chatText || result.chatText || rec.summary}
+          </p>
+        )}
 
         {rec.priorities?.length > 0 && (
           <div>

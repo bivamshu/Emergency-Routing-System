@@ -4,7 +4,7 @@ import { Megaphone, WifiOff, CloudUpload } from 'lucide-react';
 import { useEmergency } from '../../hooks/useEmergency';
 import { useAuth } from '../../context/AuthContext';
 
-const QUEUE_KEY = 'margadarshan-offline-reports';
+const QUEUE_KEY = 'uddharmarga-offline-reports';
 
 function loadQueue() {
   try {

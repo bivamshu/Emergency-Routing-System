@@ -1,4 +1,4 @@
-# Margadarshan — Phase 2 Completion
+# UddharMarga — Phase 2 Completion
 
 **Date:** 2026-07-31  
 **App version:** 0.3.0  
