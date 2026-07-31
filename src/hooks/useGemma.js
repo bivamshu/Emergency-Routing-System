@@ -29,11 +29,11 @@ export function useGemma() {
   }, []);
 
   const ask = useCallback(
-    async (question, { source = 'ui' } = {}) => {
+    async (question, { source = 'ui', contextPacket: overridePacket } = {}) => {
       setLoading(true);
       setError(null);
       try {
-        const contextPacket = getContextPacket();
+        const contextPacket = overridePacket || getContextPacket();
         const result = await askGemma({
           question,
           contextPacket,
@@ -52,6 +52,7 @@ export function useGemma() {
           refused: result.recommendation?.refused,
           engineOptionIdsCited: result.recommendation?.engineOptionIdsCited,
           summary: result.recommendation?.summary,
+          confirmableActions: result.recommendation?.confirmableActions,
         });
 
         setLastResult(result);

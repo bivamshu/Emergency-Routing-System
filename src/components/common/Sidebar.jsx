@@ -23,6 +23,11 @@ import {
   Package,
   Landmark,
   GitBranch,
+  Building,
+  Search,
+  LineChart,
+  FlaskConical,
+  Handshake,
 } from 'lucide-react';
 import { useEmergency } from '../../hooks/useEmergency';
 import { useAuth } from '../../context/AuthContext';
@@ -52,7 +57,12 @@ const navSections = [
       { name: 'Ingest Feeds', path: '/ingest', icon: RadioTower, perm: 'manage_ingest' },
       { name: 'EOC Timeline', path: '/timeline', icon: GitBranch },
       { name: 'Resource Registry', path: '/registry', icon: Database },
+      { name: 'Capability Search', path: '/capability-search', icon: Search },
+      { name: 'Agency Portal', path: '/agency-portal', icon: Building, perm: 'manage_registry' },
       { name: 'Optimization', path: '/optimization', icon: Cpu },
+      { name: 'After-Action', path: '/after-action', icon: LineChart, perm: 'view_after_action' },
+      { name: 'Gemma Eval', path: '/eval', icon: FlaskConical, perm: 'run_eval' },
+      { name: 'Partner Drill', path: '/partner-drill', icon: Handshake, perm: 'run_drill' },
       { name: 'Audit Log', path: '/audit', icon: ScrollText, perm: 'view_audit' },
     ],
   },
@@ -95,7 +105,7 @@ export default function Sidebar() {
           <div>
             <h1 className="font-bold text-sm tracking-wide text-slate-100">Margadarshan</h1>
             <p className="text-[10px] text-blue-400 font-mono tracking-wider">
-              COP · NEPAL · v0.5.0
+              COP · NEPAL · v0.6.0
             </p>
           </div>
         </div>

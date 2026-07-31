@@ -325,6 +325,91 @@ export const EmergencyProvider = ({ children }) => {
     missions,
   ]);
 
+  const getContextPacketForIncident = useCallback(
+    (incidentId) => {
+      const focus =
+        incidents.find((i) => i.id === incidentId) ||
+        selectedIncident ||
+        incidents[0] ||
+        null;
+      return buildContextPacket({
+        incidents,
+        selectedIncident: focus,
+        assets,
+        agencies,
+        personnel,
+        hospitals,
+        villages,
+        roadSegments,
+        shelters,
+        warehouses,
+        missions,
+        weather: DEFAULT_WEATHER,
+      });
+    },
+    [
+      incidents,
+      selectedIncident,
+      assets,
+      agencies,
+      personnel,
+      hospitals,
+      villages,
+      roadSegments,
+      shelters,
+      warehouses,
+      missions,
+    ]
+  );
+
+  const upsertAsset = useCallback((asset) => {
+    setAssets((prev) => {
+      const idx = prev.findIndex((a) => a.id === asset.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], ...asset, updatedAt: new Date().toISOString() };
+        return next;
+      }
+      return [
+        {
+          status: 'available',
+          capabilities: [],
+          coordinates: [27.7, 85.3],
+          fuelPct: 80,
+          ...asset,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ];
+    });
+    appendTimeline({
+      type: 'registry_upsert',
+      actor: 'AgencyPortal',
+      agencyId: asset.agencyId,
+      message: `Registry asset upsert ${asset.id} (${asset.name || asset.class})`,
+    });
+  }, [appendTimeline]);
+
+  const upsertPersonnel = useCallback((person) => {
+    setPersonnel((prev) => {
+      const idx = prev.findIndex((p) => p.id === person.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], ...person };
+        return next;
+      }
+      return [{ availability: 'available', skills: [], ...person }, ...prev];
+    });
+  }, []);
+
+  const retireAsset = useCallback((assetId) => {
+    setAssets((prev) =>
+      prev.map((a) =>
+        a.id === assetId ? { ...a, status: 'unavailable', retiredAt: new Date().toISOString() } : a
+      )
+    );
+  }, []);
+
   const getOptimizationResult = useCallback(() => {
     return runOptimizationSuite({
       incidents,
@@ -396,7 +481,11 @@ export const EmergencyProvider = ({ children }) => {
       recordIngest,
       updateShelterOccupancy,
       adjustWarehouseStock,
+      upsertAsset,
+      upsertPersonnel,
+      retireAsset,
       getContextPacket,
+      getContextPacketForIncident,
       getOptimizationResult,
       searchRegistry,
       findNearestAsset: (opts) =>
@@ -448,7 +537,11 @@ export const EmergencyProvider = ({ children }) => {
       recordIngest,
       updateShelterOccupancy,
       adjustWarehouseStock,
+      upsertAsset,
+      upsertPersonnel,
+      retireAsset,
       getContextPacket,
+      getContextPacketForIncident,
       getOptimizationResult,
       searchRegistry,
     ]

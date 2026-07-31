@@ -1,6 +1,6 @@
 /**
- * Demo users for multi-agency AuthN/AuthZ (Phase 4 tabletop).
- * Not real credentials — switch identity to exercise dual-agency workflows.
+ * Demo users for multi-agency AuthN/AuthZ (Phase 4–5 tabletop).
+ * Not real credentials — switch identity to exercise dual-agency / partner workflows.
  */
 export const DEMO_USERS = [
   {
@@ -23,6 +23,12 @@ export const DEMO_USERS = [
       'manage_roads',
       'view_health',
       'view_logistics',
+      'manage_registry',
+      'manage_registry_national',
+      'view_after_action',
+      'run_eval',
+      'run_drill',
+      'field_report',
     ],
   },
   {
@@ -42,6 +48,7 @@ export const DEMO_USERS = [
       'view_health',
       'view_logistics',
       'field_report',
+      'manage_registry',
     ],
   },
   {
@@ -61,6 +68,7 @@ export const DEMO_USERS = [
       'view_health',
       'view_logistics',
       'field_report',
+      'manage_registry',
     ],
   },
   {
@@ -73,7 +81,46 @@ export const DEMO_USERS = [
     level: 'national',
     district: null,
     province: 'Bagmati',
-    permissions: ['view_health', 'view_national', 'ask_gemma', 'manage_ingest', 'view_logistics'],
+    permissions: [
+      'view_health',
+      'view_national',
+      'ask_gemma',
+      'manage_ingest',
+      'view_logistics',
+      'manage_registry',
+      'view_after_action',
+    ],
+  },
+  {
+    id: 'user-redcross',
+    name: 'Mina Gurung',
+    title: 'NRCS Logistics Officer',
+    role: 'PARTNER',
+    agencyId: 'agy-redcross',
+    agencyType: 'RED_CROSS',
+    level: 'national',
+    district: null,
+    province: 'Bagmati',
+    permissions: [
+      'manage_registry',
+      'ask_gemma',
+      'dispatch',
+      'view_logistics',
+      'run_drill',
+      'view_district',
+    ],
+  },
+  {
+    id: 'user-unicef',
+    name: 'Alex Rivera',
+    title: 'UNICEF Emergency Partner',
+    role: 'PARTNER',
+    agencyId: 'agy-unicef',
+    agencyType: 'NGO',
+    level: 'national',
+    district: null,
+    province: 'Bagmati',
+    permissions: ['ask_gemma', 'run_drill', 'view_national', 'view_after_action', 'manage_registry'],
   },
   {
     id: 'user-volunteer',
@@ -131,6 +178,9 @@ export function roleAwareBriefPrompt(user, languageNepali = false) {
     if (role === 'VOLUNTEER') {
       return 'स्थानीय स्वयंसेवकका लागि सरल सुरक्षा सल्लाह: कुन सडक बन्द छन् र कहाँ रिपोर्ट गर्ने।';
     }
+    if (role === 'PARTNER') {
+      return 'बाह्य साझेदार ड्रिल सारांश: क्षमता खोज र पुष्टि गर्न मिल्ने कार्य। engineOptions उद्धृत गर्नुहोस्।';
+    }
     return 'NEOC राष्ट्रिय सर्ज ब्रिफ: घटना प्राथमिकता, अलग बस्ती, र पुष्टि गर्न मिल्ने कार्य। engineOptions उद्धृत गर्नुहोस्।';
   }
 
@@ -142,6 +192,9 @@ export function roleAwareBriefPrompt(user, languageNepali = false) {
   }
   if (role === 'VOLUNTEER') {
     return 'Give a short field-safe briefing: which roads are blocked and where to file reports.';
+  }
+  if (role === 'PARTNER') {
+    return 'Produce an external partner drill brief: capability search hits and confirmable actions only. Cite engine options.';
   }
   return 'Produce a NEOC national surge brief: prioritize open incidents, isolated settlements, and confirmable dispatches. Cite engine options.';
 }

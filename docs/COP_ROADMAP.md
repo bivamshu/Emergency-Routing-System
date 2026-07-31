@@ -265,17 +265,18 @@ Deliverables:
 
 ---
 
-### Phase 5 — National Resource Registry at scale & continuous learning
+### Phase 5 — National Resource Registry at scale & continuous learning *(complete)*
 
 **Goal:** Resource intelligence MoHA/NEOC can socialize.
 
-1. Agency self-service registry portals
-2. Capability search as first-class product (“oxygen ambulances within 30 km travel”)
-3. After-action analytics feeding preparedness (NDRRMA-facing)
-4. Gemma fine-tuning / eval harness on Nepali disaster scenarios and past tabletop logs
-5. Integration pathways with NEOC / HEOC processes (process alignment, not necessarily deep IT replace)
+1. Agency self-service registry portals — [x]
+2. Capability search as first-class product (“oxygen ambulances within 30 km travel”) — [x]
+3. After-action analytics feeding preparedness (NDRRMA-facing) — [x]
+4. Gemma fine-tuning / eval harness on Nepali disaster scenarios and past tabletop logs — [x] eval harness + fixtures (not weight training)
+5. Integration pathways with NEOC / HEOC processes (process alignment, not necessarily deep IT replace) — [x]
 
-**Exit criteria:** Registry query + Gemma plan used in a scheduled drill with at least one external partner org.
+**Exit criteria:** Registry query + Gemma plan used in a scheduled drill with at least one external partner org.  
+**Record:** [`PHASE_5_COMPLETION.md`](./PHASE_5_COMPLETION.md)
 
 ---
 

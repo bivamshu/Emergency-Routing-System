@@ -26,6 +26,11 @@ import IngestConsole from './pages/cop/IngestConsole';
 import LogisticsBoard from './pages/cop/LogisticsBoard';
 import ProvincialBoard from './pages/cop/ProvincialBoard';
 import EocTimeline from './pages/cop/EocTimeline';
+import AgencyPortal from './pages/cop/AgencyPortal';
+import CapabilitySearch from './pages/cop/CapabilitySearch';
+import AfterActionBoard from './pages/cop/AfterActionBoard';
+import GemmaEvalHarness from './pages/cop/GemmaEvalHarness';
+import PartnerDrill from './pages/cop/PartnerDrill';
 
 export default function App() {
   return (
@@ -52,10 +57,15 @@ export default function App() {
             <Route path="/health-board" element={<HealthBoard />} />
             <Route path="/volunteer-report" element={<VolunteerReport />} />
             <Route path="/registry" element={<ResourceRegistry />} />
+            <Route path="/capability-search" element={<CapabilitySearch />} />
+            <Route path="/agency-portal" element={<AgencyPortal />} />
             <Route path="/optimization" element={<OptimizationBoard />} />
             <Route path="/logistics" element={<LogisticsBoard />} />
             <Route path="/ingest" element={<IngestConsole />} />
             <Route path="/timeline" element={<EocTimeline />} />
+            <Route path="/after-action" element={<AfterActionBoard />} />
+            <Route path="/eval" element={<GemmaEvalHarness />} />
+            <Route path="/partner-drill" element={<PartnerDrill />} />
             <Route path="/audit" element={<AuditLog />} />
           </Routes>
           <DemoWalkthrough />
