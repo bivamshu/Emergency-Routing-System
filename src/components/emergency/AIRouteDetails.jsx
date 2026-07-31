@@ -18,10 +18,13 @@ import {
 import { useEmergency, useMapState } from '../../hooks/useEmergency';
 import { calculateAffectedVillages } from '../../engine/hazardEngine';
 import EngineOptionsPanel from './EngineOptionsPanel';
+import GemmaRecommendation from './GemmaRecommendation';
+import { useGemma } from '../../hooks/useGemma';
 
 export default function AIRouteDetails() {
   const { selectedIncident, villages, getContextPacket } = useEmergency();
   const { flyToLocation } = useMapState();
+  const { ask, confirmAction, loading, error, lastResult } = useGemma();
   const packet = getContextPacket();
   const engineOptions = packet.engineOptions || [];
   const optimization = packet.optimization || null;
@@ -284,15 +287,31 @@ export default function AIRouteDetails() {
         </div>
       )}
 
-      {/* Narrative slot (Phase 2 — Gemma pending) */}
-      <div className="p-3 bg-purple-950/20 border border-purple-800/40 rounded-lg space-y-1">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
-          <Activity className="w-3.5 h-3.5" /> Narrative Slot
-        </h3>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
-          Gemma will narrate the ranked engine options above. Until Phase 3, use AI Assistant —
-          answers are required to cite <span className="font-mono text-cyan-400">engineOptions</span>.
-        </p>
+      {/* Narrative slot — Phase 3 Gemma */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            if (!selectedIncident) return;
+            ask(
+              `Analyze ${selectedIncident.id} on the live map. Three villages may be isolated — what should we do first? Cite engine options and propose confirmable dispatches.`,
+              { source: 'live-map-analyze' }
+            );
+          }}
+          disabled={loading}
+          className="w-full py-2 px-3 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-xs rounded transition-colors flex items-center justify-center gap-2"
+        >
+          <Activity className="w-3.5 h-3.5" />
+          {loading ? 'Analyzing…' : 'Analyze with Gemma'}
+        </button>
+        <GemmaRecommendation
+          result={lastResult}
+          loading={loading}
+          error={error}
+          showEngineOptions={false}
+          onConfirm={(c) => confirmAction(c, { decision: 'confirmed' })}
+          onReject={(c) => confirmAction(c, { decision: 'rejected' })}
+        />
       </div>
 
       {/* SECTION C: HIGH-RISK AFFECTED VILLAGES LIST */}

@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldAlert, MapPin, Building2, Radio, Navigation } from 'lucide-react';
 import { useEmergency, useMapState } from '../hooks/useEmergency';
-import AIRouteDetails from '../components/emergency/AIRouteDetails';
+import { useGemma } from '../hooks/useGemma';
+import GemmaRecommendation from '../components/emergency/GemmaRecommendation';
 
 export default function Incidents() {
   const navigate = useNavigate();
@@ -15,6 +16,7 @@ export default function Incidents() {
     dispatchVehicle,
   } = useEmergency();
   const { flyToLocation } = useMapState();
+  const { ask, confirmAction, loading, error, lastResult } = useGemma();
   const [detailsIncident, setDetailsIncident] = useState(null);
   const [showAiPanel, setShowAiPanel] = useState(false);
   const [toast, setToast] = useState(null);
@@ -63,10 +65,16 @@ export default function Incidents() {
     showToast(`Dispatched ${available.id} → ${inc.id}`);
   };
 
-  const handleAiRec = (inc) => {
+  const handleAiRec = async (inc) => {
     setSelectedIncident(inc);
     flyToLocation(inc.coordinates, 12);
     setShowAiPanel(true);
+    const q = `Analyze ${inc.id} (${inc.type}) at ${inc.locationName}. Recommend confirmable next actions using engine options.`;
+    try {
+      await ask(q, { source: 'incidents-ai-rec' });
+    } catch {
+      /* error surfaced via useGemma */
+    }
   };
 
   return (
@@ -277,15 +285,30 @@ export default function Incidents() {
 
       {showAiPanel && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="w-full max-w-md max-h-[90vh] relative">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto relative bg-slate-950 border border-slate-800 rounded-2xl p-4">
             <button
               type="button"
               onClick={() => setShowAiPanel(false)}
-              className="absolute -top-2 -right-2 z-10 bg-slate-800 text-slate-200 w-8 h-8 rounded-full border border-slate-700 font-bold"
+              className="absolute top-3 right-3 z-10 bg-slate-800 text-slate-200 w-8 h-8 rounded-full border border-slate-700 font-bold"
             >
               ✕
             </button>
-            <AIRouteDetails />
+            <h3 className="text-sm font-bold mb-3 pr-10">
+              Gemma · {selectedIncident?.id || 'Incident'}
+            </h3>
+            <GemmaRecommendation
+              result={lastResult}
+              loading={loading}
+              error={error}
+              onConfirm={(c) => {
+                confirmAction(c, { decision: 'confirmed' });
+                showToast(`Dispatched ${c.assetId}`);
+              }}
+              onReject={(c) => {
+                confirmAction(c, { decision: 'rejected' });
+                showToast(`Rejected ${c.assetId}`);
+              }}
+            />
             <button
               type="button"
               onClick={() => {

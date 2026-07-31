@@ -6,6 +6,7 @@ import App from './App.jsx';
 import { EmergencyProvider } from './context/EmergencyContext.jsx';
 import { MapProvider } from './context/MapContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
+import { AuditProvider } from './context/AuditContext.jsx';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -14,7 +15,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <SettingsProvider>
         <EmergencyProvider>
           <MapProvider>
-            <App />
+            <AuditProvider>
+              <App />
+            </AuditProvider>
           </MapProvider>
         </EmergencyProvider>
       </SettingsProvider>

@@ -31,14 +31,19 @@ const SCRIPTS = {
         selectIncidentId: 'INC-2841',
       },
       {
-        label: 'Ask Decision Support',
+        label: 'Ask Gemma',
         path: '/ai-assistant',
-        note: 'Ask the three-village / excavator prioritization question — must cite engineOptions.',
+        note: 'Three-village question — confirm a dispatch; then check Audit Log.',
       },
       {
         label: 'Review Health Board',
         path: '/health-board',
         note: 'Check beds, oxygen, and blood before medevac confirm.',
+      },
+      {
+        label: 'Audit trail',
+        path: '/audit',
+        note: 'Verify recommendation + human_decision entries.',
       },
     ],
   },

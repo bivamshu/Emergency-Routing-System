@@ -1,14 +1,18 @@
 // src/pages/Dashboard.jsx
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import MapView from '../components/map/MapContainer';
-import { Navigation, Clock } from 'lucide-react';
+import { Navigation, Clock, Bot } from 'lucide-react';
 import { useEmergency, useMapState } from '../hooks/useEmergency';
 import { calculateAffectedVillages } from '../engine/hazardEngine';
+import { useGemma } from '../hooks/useGemma';
+import GemmaRecommendation from '../components/emergency/GemmaRecommendation';
 
 export default function Dashboard() {
   const { allIncidents, selectedIncident, setSelectedIncident, vehicles, villages } =
     useEmergency();
   const { flyToLocation } = useMapState();
+  const { ask, confirmAction, loading, error, lastResult } = useGemma();
+  const [showBrief, setShowBrief] = useState(false);
 
   const stats = useMemo(() => {
     const active = allIncidents.filter((i) =>
@@ -74,6 +78,14 @@ export default function Dashboard() {
     ];
   }, [allIncidents, vehicles, villages]);
 
+  const runBrief = async () => {
+    setShowBrief(true);
+    await ask(
+      'Produce a NEOC morning / surge brief: prioritize open incidents, isolated settlements, and confirmable dispatches. Cite engine options.',
+      { source: 'dashboard-brief' }
+    );
+  };
+
   return (
     <div className="p-4 flex flex-col gap-4 h-full overflow-hidden">
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 shrink-0">
@@ -98,16 +110,30 @@ export default function Dashboard() {
           <MapView />
         </div>
 
-        <div className="w-80 bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 shrink-0 overflow-y-auto">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div className="w-96 bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 shrink-0 overflow-y-auto">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-800 gap-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
               Active Incidents
             </h3>
-            <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />{' '}
-              {allIncidents.length} ACTIVE
-            </span>
+            <button
+              type="button"
+              onClick={runBrief}
+              disabled={loading}
+              className="text-[10px] font-bold flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-white disabled:opacity-50"
+            >
+              <Bot className="w-3 h-3" /> Gemma brief
+            </button>
           </div>
+
+          {showBrief && (
+            <GemmaRecommendation
+              result={lastResult}
+              loading={loading}
+              error={error}
+              onConfirm={(c) => confirmAction(c, { decision: 'confirmed' })}
+              onReject={(c) => confirmAction(c, { decision: 'rejected' })}
+            />
+          )}
 
           <div className="space-y-3">
             {allIncidents.map((inc) => {

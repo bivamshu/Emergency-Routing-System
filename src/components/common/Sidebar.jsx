@@ -18,6 +18,7 @@ import {
   Megaphone,
   Database,
   Cpu,
+  ScrollText,
 } from 'lucide-react';
 import { useEmergency } from '../../hooks/useEmergency';
 
@@ -43,6 +44,7 @@ const navSections = [
       { name: 'Field Report', path: '/volunteer-report', icon: Megaphone },
       { name: 'Resource Registry', path: '/registry', icon: Database },
       { name: 'Optimization', path: '/optimization', icon: Cpu },
+      { name: 'Audit Log', path: '/audit', icon: ScrollText },
     ],
   },
   {
@@ -70,7 +72,7 @@ export default function Sidebar() {
           <div>
             <h1 className="font-bold text-sm tracking-wide text-slate-100">Margadarshan</h1>
             <p className="text-[10px] text-blue-400 font-mono tracking-wider">
-              COP · NEPAL · v0.3.0
+              COP · NEPAL · v0.4.0
             </p>
           </div>
         </div>

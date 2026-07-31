@@ -231,21 +231,19 @@ Deliverables:
 
 ---
 
-### Phase 3 — Gemma integration (highest priority product milestone)
+### Phase 3 — Gemma integration (highest priority product milestone) *(complete)*
 
 **Goal:** Gemma is the default analyst across the COP.
 
-1. Backend (or secure BFF) that:
-   - builds context packets
-   - calls Gemma (local / Vertex / hosted per deployment policy)
-   - returns structured recommendations (JSON schema: priorities, actions, rationale, citations)
-2. Tool-calling or RAG over Resource Registry + incident store
-3. Wire **Incidents → AI Rec.**, **Live Map → Analyze**, **AI Assistant**, **Dashboard brief** to the same Gemma service
-4. Human confirm → `dispatch` / `assign mission` writes to state
-5. Confidence, refusals, and “insufficient data” paths
-6. Audit log of Q&A + decisions
+1. Backend (or secure BFF) that builds context packets, calls Gemma, returns structured recommendations — [x] `server/gemmaBff.js` (local | ollama | google)
+2. Tool-calling or RAG over Resource Registry + incident store — [x] `gemmaTools.js`
+3. Wire **Incidents → AI Rec.**, **Live Map → Analyze**, **AI Assistant**, **Dashboard brief** — [x]
+4. Human confirm → `dispatch` / `assign mission` — [x]
+5. Confidence, refusals, and “insufficient data” paths — [x]
+6. Audit log of Q&A + decisions — [x] `/audit` + BFF audit
 
-**Exit criteria:** Live demo: operator asks the three-village question; Gemma answer cites real engine metrics and offers confirmable dispatch actions.
+**Exit criteria:** Live demo: operator asks the three-village question; answer cites engine metrics and offers confirmable dispatch actions.  
+**Record:** [`PHASE_3_COMPLETION.md`](./PHASE_3_COMPLETION.md)
 
 ---
 

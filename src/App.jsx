@@ -21,6 +21,7 @@ import HealthBoard from './pages/cop/HealthBoard';
 import VolunteerReport from './pages/cop/VolunteerReport';
 import ResourceRegistry from './pages/cop/ResourceRegistry';
 import OptimizationBoard from './pages/cop/OptimizationBoard';
+import AuditLog from './pages/cop/AuditLog';
 
 export default function App() {
   return (
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="/volunteer-report" element={<VolunteerReport />} />
             <Route path="/registry" element={<ResourceRegistry />} />
             <Route path="/optimization" element={<OptimizationBoard />} />
+            <Route path="/audit" element={<AuditLog />} />
           </Routes>
           <DemoWalkthrough />
         </main>
