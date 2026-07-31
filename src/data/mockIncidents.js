@@ -11,6 +11,8 @@ export const MOCK_INCIDENTS = [
       description: "Overflown bank flooding Trishuli-Somdang stretch near Mailung hydropower site.",
       // Hazard Incident Location (Flash Flood Site)
       coordinates: [28.0321, 85.2341],
+
+      impactRadiusKm: 18,
       
       // Detour details configured to bypass the flood site completely
       detourRoute: {
@@ -61,6 +63,7 @@ export const MOCK_INCIDENTS = [
       locationName: "Sindhupalchok Highway Stretch",
       description: "Major debris flow blocking dual lane highway near Araniko stretch.",
       coordinates: [27.8100, 85.7200],
+      impactRadiusKm: 10,
       
       detourRoute: {
         routeName: "Dolalghat - Bandipur Feeder Bypass",
@@ -89,3 +92,5 @@ export const MOCK_INCIDENTS = [
       ]
     }
   ];
+
+  

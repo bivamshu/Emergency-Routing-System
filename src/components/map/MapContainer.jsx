@@ -1,13 +1,27 @@
 // src/components/map/MapContainer.jsx
 import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, Tooltip } from 'react-leaflet';
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  Tooltip,
+  CircleMarker,
+  Circle,
+} from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Navigation, Hospital, Shield, AlertTriangle, Eye, ArrowRightLeft } from 'lucide-react';
+import { calculateAffectedVillages } from "../../engine/hazardEngine";
+import { Hospital, Shield, AlertTriangle, Eye, ArrowRightLeft } from 'lucide-react';
 
 import { incidentIcon } from '../../utils/customIcons';
 import { getRouteCoordinates } from '../../api/routingService';
 import { MOCK_INCIDENTS } from '../../data/mockIncidents';
+import { VILLAGES } from '../../data/villages';
+
+// Fallback center point for Nepal [Lat, Lng]
+const CENTER_NEPAL = [28.0000, 85.5000];
 
 // Marker Icons for Facilities
 const customHospitalMarkerIcon = L.divIcon({
@@ -24,12 +38,31 @@ const customPoliceMarkerIcon = L.divIcon({
   iconAnchor: [12, 12]
 });
 
+const getVillageColor = (risk) => {
+  switch (risk) {
+    case "Critical":
+      return "#dc2626"; // Dark Red
+    case "High":
+      return "#ef4444"; // Red
+    case "Medium":
+      return "#f59e0b"; // Orange
+    case "Safe":
+      return "#22c55e"; // Green
+    default:
+      return "#64748b"; // Gray
+  }
+};
+
 const MapView = () => {
-  const centerNepal = [27.9000, 85.3000];
-
   const [selectedIncident, setSelectedIncident] = useState(MOCK_INCIDENTS[0]);
-  const [activeRouteType, setActiveRouteType] = useState('all');
+  
+  // Dynamic calculation using the Hazard Engine
+  const affectedVillages = calculateAffectedVillages(
+    selectedIncident,
+    VILLAGES
+  );
 
+  const [activeRouteType, setActiveRouteType] = useState('all');
   const [detourPath, setDetourPath] = useState([]);
   const [hospitalRoutes, setHospitalRoutes] = useState([]);
   const [policeRoutes, setPoliceRoutes] = useState([]);
@@ -43,8 +76,7 @@ const MapView = () => {
       setIsLoadingRoutes(true);
 
       try {
-        // A. True Bypass Detour Route Calculation
-        // Connects start approach point -> ridge bypass waypoint -> reconnect point ahead of incident site
+        // A. Bypass Detour Calculation
         if (selectedIncident.detourRoute) {
           const detourData = selectedIncident.detourRoute;
           
@@ -52,12 +84,10 @@ const MapView = () => {
           let bypassWay = detourData.waypoints ? detourData.waypoints[0] : null;
           let endPt = detourData.reconnectCoordinate;
 
-          // Fallbacks if data properties are structured differently
           if (!startPt) startPt = [selectedIncident.coordinates[0] - 0.08, selectedIncident.coordinates[1] - 0.05];
           if (!bypassWay) bypassWay = [selectedIncident.coordinates[0] + 0.02, selectedIncident.coordinates[1] + 0.04];
           if (!endPt) endPt = [selectedIncident.coordinates[0] + 0.06, selectedIncident.coordinates[1] + 0.01];
 
-          // Fetch Leg 1 (Approach to Bypass Ridge) and Leg 2 (Bypass Ridge reconnecting past incident)
           const [leg1, leg2] = await Promise.all([
             getRouteCoordinates(startPt, bypassWay).catch(() => ({ coordinates: [startPt, bypassWay] })),
             getRouteCoordinates(bypassWay, endPt).catch(() => ({ coordinates: [bypassWay, endPt] }))
@@ -121,13 +151,13 @@ const MapView = () => {
       {isLoadingRoutes && (
         <div className="absolute top-4 left-4 z-[1000] bg-slate-900/90 backdrop-blur-md border border-cyan-500/40 text-cyan-400 text-xs px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-lg">
           <div className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-          <span>Calculating Bypass Route...</span>
+          <span>Calculating Routes...</span>
         </div>
       )}
 
       <MapContainer
-        center={centerNepal}
-        zoom={9}
+        center={selectedIncident ? selectedIncident.coordinates : CENTER_NEPAL}
+        zoom={10}
         scrollWheelZoom={true}
         className="w-full h-full bg-slate-950 z-0"
       >
@@ -136,7 +166,22 @@ const MapView = () => {
           url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
         />
 
-        {/* 1. True Detour Bypass Route (Cyan Line - Bypasses Incident Spot) */}
+        {/* Dynamic Hazard Impact Radius Overlay (In Meters) */}
+        {selectedIncident && selectedIncident.impactRadiusKm && (
+          <Circle
+            center={selectedIncident.coordinates}
+            radius={selectedIncident.impactRadiusKm * 1000}
+            pathOptions={{
+              color: '#ef4444',
+              fillColor: '#ef4444',
+              fillOpacity: 0.12,
+              weight: 1.5,
+              dashArray: '6, 6'
+            }}
+          />
+        )}
+
+        {/* 1. Bypass Route */}
         {detourPath.length > 0 && shouldRenderRoute('detour') && (
           <Polyline
             positions={detourPath}
@@ -144,7 +189,7 @@ const MapView = () => {
           >
             <Popup>
               <div className="text-slate-900 font-bold text-xs">
-                🔄 Complete Incident Bypass Track
+                🔄 Bypass Track
                 <br /><span className="font-normal text-[10px] text-slate-600">Avoids {selectedIncident.locationName}</span>
               </div>
             </Popup>
@@ -166,7 +211,7 @@ const MapView = () => {
           )
         ))}
 
-        {/* 3. Police Station Routes */}
+        {/* 3. Police Routes */}
         {policeRoutes.map((pRoute, idx) => (
           shouldRenderRoute('police', `police-${idx}`) && (
             <Polyline
@@ -181,7 +226,7 @@ const MapView = () => {
           )
         ))}
 
-        {/* Incident Spot Marker */}
+        {/* Incident Spot Markers */}
         {MOCK_INCIDENTS.map((incident) => (
           <Marker
             key={incident.id}
@@ -198,6 +243,37 @@ const MapView = () => {
               <span className="font-bold text-xs">{incident.type}: {incident.id}</span>
             </Tooltip>
           </Marker>
+        ))}
+
+        {/* Disaster-Affected Village Markers */}
+        {affectedVillages.filter(village => village.affected).map((village) => (
+          <CircleMarker
+            key={village.id}
+            center={village.coordinates}
+            radius={8}
+            pathOptions={{
+              color: getVillageColor(village.risk),
+              fillColor: getVillageColor(village.risk),
+              fillOpacity: 0.85,
+              weight: 2,
+            }}
+          >
+            <Tooltip direction="top">
+              <span className="font-semibold">{village.name} ({village.risk})</span>
+            </Tooltip>
+
+            <Popup>
+              <div className="text-slate-900 p-1">
+                <h3 className="font-bold text-sm mb-1">{village.name} Village</h3>
+                <p className="text-xs"><strong>District:</strong> {village.district}</p>
+                <p className="text-xs"><strong>Population:</strong> {village.population.toLocaleString()}</p>
+                <p className="text-xs"><strong>Distance to Incident:</strong> {village.distanceKm} km</p>
+                <p className="text-xs font-bold mt-1" style={{ color: getVillageColor(village.risk) }}>
+                  Calculated Risk: {village.risk}
+                </p>
+              </div>
+            </Popup>
+          </CircleMarker>
         ))}
 
         {/* Facility Markers */}
@@ -363,8 +439,13 @@ const MapView = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded-full bg-red-500/30 border border-red-500"></span>
+          <span>Hazard Impact Zone</span>
+        </div>
+
+        <div className="flex items-center gap-2">
           <span className="w-4 h-1 bg-cyan-400 rounded"></span>
-          <span>Bypass Detour (Full Avoidance)</span>
+          <span>Bypass Detour</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -374,7 +455,7 @@ const MapView = () => {
 
         <div className="flex items-center gap-2">
           <span className="w-4 h-1 bg-purple-500 rounded"></span>
-          <span>Police Station Route</span>
+          <span>Police Route</span>
         </div>
       </div>
 
