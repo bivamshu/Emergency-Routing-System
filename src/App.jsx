@@ -2,11 +2,10 @@
 import React from 'react';
 import { Routes, Route } from 'react-router-dom';
 
-// Layout Components
 import Sidebar from './components/common/Sidebar';
 import Header from './components/common/Header';
+import DemoWalkthrough from './components/demo/DemoWalkthrough';
 
-// Pages
 import Dashboard from './pages/Dashboard';
 import LiveMap from './pages/LiveMap';
 import Incidents from './pages/Incidents';
@@ -15,23 +14,23 @@ import Hospitals from './pages/Hospitals';
 import Resources from './pages/Resources';
 import Analytics from './pages/Analytics';
 import AIAssistant from './pages/AIAssistant';
-import Settings from './pages/Settings'; // Import Settings page
+import Settings from './pages/Settings';
+import NeocDashboard from './pages/cop/NeocDashboard';
+import DistrictBoard from './pages/cop/DistrictBoard';
+import HealthBoard from './pages/cop/HealthBoard';
+import VolunteerReport from './pages/cop/VolunteerReport';
+import ResourceRegistry from './pages/cop/ResourceRegistry';
+import OptimizationBoard from './pages/cop/OptimizationBoard';
 
 export default function App() {
   return (
     <div className="flex h-screen w-screen bg-slate-950 text-slate-100 font-sans overflow-hidden select-none">
-      
-      {/* Sidebar */}
       <Sidebar />
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        
-        {/* Header */}
         <Header />
 
-        {/* Dynamic Page Views */}
-        <main className="flex-1 overflow-hidden">
+        <main className="flex-1 overflow-hidden relative">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/live-map" element={<LiveMap />} />
@@ -41,10 +40,16 @@ export default function App() {
             <Route path="/resources" element={<Resources />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/ai-assistant" element={<AIAssistant />} />
-            <Route path="/settings" element={<Settings />} /> {/* Updated route */}
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/neoc" element={<NeocDashboard />} />
+            <Route path="/district" element={<DistrictBoard />} />
+            <Route path="/health-board" element={<HealthBoard />} />
+            <Route path="/volunteer-report" element={<VolunteerReport />} />
+            <Route path="/registry" element={<ResourceRegistry />} />
+            <Route path="/optimization" element={<OptimizationBoard />} />
           </Routes>
+          <DemoWalkthrough />
         </main>
-
       </div>
     </div>
   );

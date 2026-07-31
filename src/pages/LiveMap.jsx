@@ -1,121 +1,252 @@
 // src/pages/LiveMap.jsx
-import React, { useState } from 'react';
-import MapView from '../components/map/MapContainer';
-import { ShieldAlert, Radio, Activity } from 'lucide-react';
-import { MOCK_INCIDENTS } from '../data/mockIncidents';
+import React from 'react';
+import {
+  MapContainer,
+  TileLayer,
+  CircleMarker,
+  Popup,
+  Tooltip,
+  ZoomControl,
+  Circle,
+} from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
-const LiveMap = () => {
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [showIncidentOverlay, setShowIncidentOverlay] = useState(true);
+import { useEmergency, useMapState } from '../hooks/useEmergency';
+import { useSettings } from '../context/SettingsContext';
+import IncidentMarker from '../components/map/IncidentMarker';
+import RouteLayer from '../components/map/RouteLayer';
+import MapFlyTo from '../components/map/MapFlyTo';
+import AIRouteDetails from '../components/emergency/AIRouteDetails';
+import { Eye, Users } from 'lucide-react';
+
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+export default function LiveMap() {
+  const { allIncidents, selectedIncident, vehicles, hospitals, villages } = useEmergency();
+  const { activeLayerFilters, toggleLayer, mapCenter, zoomLevel } = useMapState();
+  const { settings } = useSettings();
+
+  const getRiskColor = (risk) => {
+    switch (risk?.toLowerCase()) {
+      case 'critical':
+        return '#ef4444';
+      case 'high':
+        return '#f59e0b';
+      case 'medium':
+        return '#3b82f6';
+      default:
+        return '#10b981';
+    }
+  };
+
+  const policeStations = allIncidents.flatMap((inc) => inc.nearbyPoliceStations || []);
+
+  const tileUrl = settings.darkTerrainMode
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
 
   return (
-    <div className="relative w-full h-full bg-slate-950 flex flex-col p-4 gap-3">
-      
-      {/* Top Map Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 p-3 rounded-2xl backdrop-blur-md z-10 shadow-lg">
-        
-        {/* Left Status Indicator */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs px-3 py-1.5 rounded-xl font-medium">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            Live Nepal GIS Dispatch Stream
-          </div>
-          <span className="text-xs text-slate-400 border-l border-slate-800 pl-3 hidden sm:inline">
-            Center Coordinate: <span className="font-mono text-slate-200">27.9000° N, 85.3000° E</span>
-          </span>
-        </div>
+    <div className="relative w-full h-full bg-slate-950 font-sans overflow-hidden flex">
+      <div className="flex-1 relative min-w-0">
+        <MapContainer
+          center={mapCenter || [27.85, 85.65]}
+          zoom={zoomLevel || 10}
+          zoomControl={false}
+          className="w-full h-full z-0 bg-slate-950"
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+            url={tileUrl}
+          />
+          <ZoomControl position="bottomright" />
+          <MapFlyTo />
+          <RouteLayer />
 
-        {/* Layer Filters & Toggles */}
-        <div className="flex items-center gap-2">
-          <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
-            <button
-              onClick={() => setActiveFilter('all')}
-              className={`px-3 py-1 rounded-lg font-medium transition ${
-                activeFilter === 'all'
-                  ? 'bg-slate-800 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              All Layers
-            </button>
-            <button
-              onClick={() => setActiveFilter('incidents')}
-              className={`px-3 py-1 rounded-lg font-medium transition flex items-center gap-1.5 ${
-                activeFilter === 'incidents'
-                  ? 'bg-red-500/20 text-red-400 border border-red-500/30 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <ShieldAlert className="w-3.5 h-3.5" /> Incidents
-            </button>
-            <button
-              onClick={() => setActiveFilter('dispatch')}
-              className={`px-3 py-1 rounded-lg font-medium transition flex items-center gap-1.5 ${
-                activeFilter === 'dispatch'
-                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Radio className="w-3.5 h-3.5" /> Responders
-            </button>
-          </div>
+          {activeLayerFilters.showHazardBuffer && selectedIncident?.impactRadiusKm && (
+            <Circle
+              center={selectedIncident.coordinates}
+              radius={selectedIncident.impactRadiusKm * 1000}
+              pathOptions={{
+                color: '#ef4444',
+                fillColor: '#ef4444',
+                fillOpacity: 0.12,
+                weight: 1.5,
+                dashArray: '6, 6',
+              }}
+            />
+          )}
 
-          <button
-            onClick={() => setShowIncidentOverlay(!showIncidentOverlay)}
-            className={`p-2 rounded-xl border transition ${
-              showIncidentOverlay
-                ? 'bg-cyan-950 border-cyan-500/50 text-cyan-400'
-                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-            title="Toggle Emergency Feed Panel"
-          >
-            <Activity className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+          {activeLayerFilters.showVillages &&
+            villages?.map((village) => {
+              const color = getRiskColor(village.baseRisk);
+              return (
+                <React.Fragment key={`village-${village.id}`}>
+                  <CircleMarker
+                    center={village.coordinates}
+                    radius={11}
+                    pathOptions={{
+                      color,
+                      fillColor: color,
+                      fillOpacity: 0.2,
+                      weight: 1.5,
+                    }}
+                  />
+                  <CircleMarker
+                    center={village.coordinates}
+                    radius={5}
+                    pathOptions={{
+                      color: '#ffffff',
+                      fillColor: color,
+                      fillOpacity: 0.9,
+                      weight: 1.5,
+                    }}
+                  >
+                    <Tooltip permanent direction="top" offset={[0, -8]}>
+                      <span className="font-bold text-[10px] text-slate-100 bg-slate-900/90 px-1.5 py-0.5 rounded border border-slate-700 shadow-md">
+                        {village.name}
+                      </span>
+                    </Tooltip>
+                    <Popup>
+                      <div className="p-1 space-y-2 font-sans text-slate-900 min-w-[160px]">
+                        <h3 className="font-bold text-sm">{village.name}</h3>
+                        <p className="text-[10px] text-slate-600">{village.district} District</p>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="flex items-center gap-1">
+                            <Users className="w-3 h-3" /> Pop:
+                          </span>
+                          <span className="font-mono font-bold">
+                            {village.population?.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    </Popup>
+                  </CircleMarker>
+                </React.Fragment>
+              );
+            })}
 
-      {/* Main Container - Interactive Nepal Leaflet Map */}
-      <div className="relative flex-1 w-full h-[650px] min-h-[500px] rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
-        <MapView />
+          {activeLayerFilters.showIncidents &&
+            allIncidents.map((inc) => <IncidentMarker key={inc.id} incident={inc} permanentTooltip />)}
 
-        {/* Floating Incident Panel */}
-        {showIncidentOverlay && (
-          <div className="absolute top-4 left-4 z-[1000] w-72 bg-slate-900/95 border border-slate-800 rounded-2xl p-3 shadow-2xl backdrop-blur-md space-y-2 max-h-[85%] overflow-y-auto hidden md:block">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-red-400" /> Active Dispatches
-              </span>
-              <span className="bg-red-500/20 text-red-400 text-[10px] px-2 py-0.5 rounded-full font-bold border border-red-500/30">
-                {MOCK_INCIDENTS.length} Active
-              </span>
-            </div>
+          {activeLayerFilters.showPolice &&
+            policeStations.map((pol) => (
+              <CircleMarker
+                key={`pol-${pol.id}`}
+                center={pol.coordinates}
+                radius={6}
+                pathOptions={{
+                  color: '#ffffff',
+                  fillColor: '#06b6d4',
+                  fillOpacity: 1,
+                  weight: 2,
+                }}
+              >
+                <Tooltip permanent direction="top" offset={[0, -8]}>
+                  <span className="font-bold text-[10px] text-cyan-200 bg-cyan-950/90 px-1.5 py-0.5 rounded border border-cyan-800 shadow-md">
+                    {pol.name}
+                  </span>
+                </Tooltip>
+              </CircleMarker>
+            ))}
 
-            <div className="space-y-2 pt-1">
-              {MOCK_INCIDENTS.map((inc) => (
-                <div
-                  key={inc.id}
-                  className="bg-slate-950/80 hover:bg-slate-800/60 border border-slate-800/80 hover:border-slate-700 p-2.5 rounded-xl transition cursor-pointer space-y-1"
+          {activeLayerFilters.showVehicles &&
+            vehicles?.map((v) => {
+              const coords = v.coordinates || [v.lat, v.lng];
+              if (!coords?.[0]) return null;
+
+              return (
+                <CircleMarker
+                  key={`veh-${v.id}`}
+                  center={coords}
+                  radius={6}
+                  pathOptions={{
+                    color: '#ffffff',
+                    fillColor: '#3b82f6',
+                    fillOpacity: 1,
+                    weight: 2,
+                  }}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-slate-100">{inc.id}</span>
-                    <span className="text-[10px] font-semibold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-1.5 py-0.5 rounded">
-                      {inc.severity}
+                  <Tooltip
+                    permanent={settings.showVehicleLabels}
+                    direction="right"
+                    offset={[8, 0]}
+                  >
+                    <span className="font-bold text-[10px] text-blue-200 bg-blue-950/90 px-1.5 py-0.5 rounded border border-blue-800 shadow-md">
+                      {v.id} ({v.status})
                     </span>
-                  </div>
-                  <p className="text-xs font-semibold text-slate-200">{inc.type}</p>
-                  <p className="text-[11px] text-slate-400 truncate">{inc.locationName}</p>
-                </div>
-              ))}
-            </div>
+                  </Tooltip>
+                </CircleMarker>
+              );
+            })}
+
+          {activeLayerFilters.showHospitals &&
+            hospitals?.map((hosp) => {
+              const coords = hosp.coordinates || [hosp.lat, hosp.lng];
+              if (!coords?.[0]) return null;
+
+              return (
+                <CircleMarker
+                  key={`hosp-${hosp.id}`}
+                  center={coords}
+                  radius={6}
+                  pathOptions={{
+                    color: '#ffffff',
+                    fillColor: '#a855f7',
+                    fillOpacity: 1,
+                    weight: 2,
+                  }}
+                >
+                  <Tooltip permanent direction="left" offset={[-8, 0]}>
+                    <span className="font-bold text-[10px] text-purple-200 bg-purple-950/90 px-1.5 py-0.5 rounded border border-purple-800 shadow-md">
+                      {hosp.name}
+                    </span>
+                  </Tooltip>
+                </CircleMarker>
+              );
+            })}
+        </MapContainer>
+
+        <div className="absolute top-4 right-4 z-[1000] bg-slate-900/85 backdrop-blur-md border border-slate-800 p-4 rounded-2xl shadow-2xl space-y-3 w-64 text-xs">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h2 className="font-bold text-slate-100 flex items-center gap-1.5 text-xs">
+              <Eye className="w-4 h-4 text-blue-400" /> Map Display Layers
+            </h2>
           </div>
-        )}
+
+          <div className="space-y-2 font-medium text-slate-300 text-[11px]">
+            {[
+              { key: 'showVillages', label: 'Villages & Risk', color: 'bg-amber-500' },
+              { key: 'showIncidents', label: 'Incidents', color: 'bg-red-500' },
+              { key: 'showPolice', label: 'Police Stations', color: 'bg-cyan-500' },
+              { key: 'showVehicles', label: 'Fleet Vehicles', color: 'bg-blue-500' },
+              { key: 'showHospitals', label: 'Hospitals', color: 'bg-purple-500' },
+              { key: 'showHazardBuffer', label: 'Hazard Zone & Routes', color: 'bg-emerald-500' },
+            ].map((layer) => (
+              <label key={layer.key} className="flex items-center justify-between cursor-pointer">
+                <span className="flex items-center gap-2">
+                  <span className={`w-2.5 h-2.5 rounded-full ${layer.color}`} /> {layer.label}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={!!activeLayerFilters[layer.key]}
+                  onChange={() => toggleLayer(layer.key)}
+                  className="rounded accent-blue-600 cursor-pointer"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
       </div>
 
+      <div className="w-96 shrink-0 border-l border-slate-800 bg-slate-950 p-3 overflow-hidden hidden lg:block">
+        <AIRouteDetails />
+      </div>
     </div>
   );
-};
-
-export default LiveMap;
+}

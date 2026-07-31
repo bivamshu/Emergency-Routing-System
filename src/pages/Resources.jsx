@@ -1,9 +1,10 @@
 // src/pages/Resources.jsx
 import React from 'react';
-import { MOCK_RESOURCES } from '../data/mockResources';
 import { Target, Clock, MapPin, Package, Users, Fuel } from 'lucide-react';
+import { useEmergency } from '../hooks/useEmergency';
 
 export default function Resources() {
+  const { resources } = useEmergency();
   const getPriorityBadge = (priority) => {
     switch (priority?.toLowerCase()) {
       case 'critical':
@@ -35,7 +36,7 @@ export default function Resources() {
 
       {/* Grid Layout (3 Columns) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-8">
-        {MOCK_RESOURCES.map((res) => (
+        {resources.map((res) => (
           <div
             key={res.id}
             className="bg-slate-900/50 border border-slate-800/90 rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-slate-700/80 transition-all shadow-lg"

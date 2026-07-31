@@ -1,103 +1,156 @@
 // src/components/map/MapContainer.jsx
 import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, Tooltip } from 'react-leaflet';
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  Tooltip,
+  CircleMarker,
+  Circle,
+} from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Navigation, Hospital, Shield, AlertTriangle, Eye, ArrowRightLeft } from 'lucide-react';
+import { calculateAffectedVillages } from '../../engine/hazardEngine';
+import { Hospital, Shield, AlertTriangle, Eye, ArrowRightLeft } from 'lucide-react';
 
-import { incidentIcon } from '../../utils/customIcons';
-import { getRouteCoordinates } from '../../api/routingService';
-import { MOCK_INCIDENTS } from '../../data/mockIncidents';
+import { getPointToPointRoute } from '../../api/routingService';
+import { useEmergency, useMapState } from '../../hooks/useEmergency';
+import { useSettings } from '../../context/SettingsContext';
+import IncidentMarker from './IncidentMarker';
+import MapFlyTo from './MapFlyTo';
+import RouteLayer from './RouteLayer';
 
-// Marker Icons for Facilities
+const CENTER_NEPAL = [28.0, 85.5];
+
 const customHospitalMarkerIcon = L.divIcon({
   className: 'custom-hospital-icon',
   html: `<div style="background-color: #3b82f6; width: 24px; height: 24px; border-radius: 6px; border: 2px solid white; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 11px; box-shadow: 0 0 8px rgba(59,130,246,0.6);">H</div>`,
   iconSize: [24, 24],
-  iconAnchor: [12, 12]
+  iconAnchor: [12, 12],
 });
 
 const customPoliceMarkerIcon = L.divIcon({
   className: 'custom-police-icon',
   html: `<div style="background-color: #10b981; width: 24px; height: 24px; border-radius: 6px; border: 2px solid white; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 10px; box-shadow: 0 0 8px rgba(16,185,129,0.6);">P</div>`,
   iconSize: [24, 24],
-  iconAnchor: [12, 12]
+  iconAnchor: [12, 12],
 });
 
+const getVillageColor = (risk) => {
+  switch (risk) {
+    case 'Critical':
+      return '#dc2626';
+    case 'High':
+      return '#ef4444';
+    case 'Medium':
+      return '#f59e0b';
+    case 'Safe':
+      return '#22c55e';
+    default:
+      return '#64748b';
+  }
+};
+
 const MapView = () => {
-  const centerNepal = [27.9000, 85.3000];
+  const { allIncidents, selectedIncident, villages } = useEmergency();
+  const { flyToLocation } = useMapState();
+  const { settings } = useSettings();
 
-  const [selectedIncident, setSelectedIncident] = useState(MOCK_INCIDENTS[0]);
+  const affectedVillages = calculateAffectedVillages(selectedIncident, villages);
+
   const [activeRouteType, setActiveRouteType] = useState('all');
-
   const [detourPath, setDetourPath] = useState([]);
   const [hospitalRoutes, setHospitalRoutes] = useState([]);
   const [policeRoutes, setPoliceRoutes] = useState([]);
   const [isLoadingRoutes, setIsLoadingRoutes] = useState(false);
+  const [useContextRoutes, setUseContextRoutes] = useState(false);
 
   useEffect(() => {
     if (!selectedIncident) return;
 
     let isMounted = true;
+    const abortController = new AbortController();
+
     async function fetchIncidentRoutes() {
       setIsLoadingRoutes(true);
+      setUseContextRoutes(false);
 
       try {
-        // A. True Bypass Detour Route Calculation
-        // Connects start approach point -> ridge bypass waypoint -> reconnect point ahead of incident site
         if (selectedIncident.detourRoute) {
           const detourData = selectedIncident.detourRoute;
-          
           let startPt = detourData.startCoordinate;
-          let bypassWay = detourData.waypoints ? detourData.waypoints[0] : null;
+          let bypassWay = detourData.waypoints?.[0];
           let endPt = detourData.reconnectCoordinate;
 
-          // Fallbacks if data properties are structured differently
-          if (!startPt) startPt = [selectedIncident.coordinates[0] - 0.08, selectedIncident.coordinates[1] - 0.05];
-          if (!bypassWay) bypassWay = [selectedIncident.coordinates[0] + 0.02, selectedIncident.coordinates[1] + 0.04];
-          if (!endPt) endPt = [selectedIncident.coordinates[0] + 0.06, selectedIncident.coordinates[1] + 0.01];
+          if (!startPt) {
+            startPt = [
+              selectedIncident.coordinates[0] - 0.08,
+              selectedIncident.coordinates[1] - 0.05,
+            ];
+          }
+          if (!bypassWay) {
+            bypassWay = [
+              selectedIncident.coordinates[0] + 0.02,
+              selectedIncident.coordinates[1] + 0.04,
+            ];
+          }
+          if (!endPt) {
+            endPt = [
+              selectedIncident.coordinates[0] + 0.06,
+              selectedIncident.coordinates[1] + 0.01,
+            ];
+          }
 
-          // Fetch Leg 1 (Approach to Bypass Ridge) and Leg 2 (Bypass Ridge reconnecting past incident)
           const [leg1, leg2] = await Promise.all([
-            getRouteCoordinates(startPt, bypassWay).catch(() => ({ coordinates: [startPt, bypassWay] })),
-            getRouteCoordinates(bypassWay, endPt).catch(() => ({ coordinates: [bypassWay, endPt] }))
+            getPointToPointRoute(startPt, bypassWay, abortController.signal),
+            getPointToPointRoute(bypassWay, endPt, abortController.signal),
           ]);
 
           if (isMounted) {
-            setDetourPath([...leg1.coordinates, ...leg2.coordinates]);
+            setDetourPath([...(leg1.coordinates || []), ...(leg2.coordinates || [])]);
           }
         } else {
-          setDetourPath([]);
+          if (isMounted) setDetourPath([]);
         }
 
-        // B. Hospital Routes
         if (selectedIncident.nearbyHospitals?.length > 0) {
-          const hospPromises = selectedIncident.nearbyHospitals.map(h => 
-            getRouteCoordinates(selectedIncident.coordinates, h.coordinates)
-              .then(res => ({ name: h.name, coordinates: res.coordinates }))
-              .catch(() => ({ name: h.name, coordinates: [selectedIncident.coordinates, h.coordinates] }))
+          const hospResults = await Promise.all(
+            selectedIncident.nearbyHospitals.map(async (h) => {
+              const res = await getPointToPointRoute(
+                selectedIncident.coordinates,
+                h.coordinates,
+                abortController.signal
+              );
+              return { name: h.name, coordinates: res.coordinates };
+            })
           );
-          const hospResults = await Promise.all(hospPromises);
           if (isMounted) setHospitalRoutes(hospResults);
-        } else {
+        } else if (isMounted) {
           setHospitalRoutes([]);
         }
 
-        // C. Police Routes
         if (selectedIncident.nearbyPoliceStations?.length > 0) {
-          const policePromises = selectedIncident.nearbyPoliceStations.map(p => 
-            getRouteCoordinates(selectedIncident.coordinates, p.coordinates)
-              .then(res => ({ name: p.name, coordinates: res.coordinates }))
-              .catch(() => ({ name: p.name, coordinates: [selectedIncident.coordinates, p.coordinates] }))
+          const policeResults = await Promise.all(
+            selectedIncident.nearbyPoliceStations.map(async (p) => {
+              const res = await getPointToPointRoute(
+                selectedIncident.coordinates,
+                p.coordinates,
+                abortController.signal
+              );
+              return { name: p.name, coordinates: res.coordinates };
+            })
           );
-          const policeResults = await Promise.all(policePromises);
           if (isMounted) setPoliceRoutes(policeResults);
-        } else {
+        } else if (isMounted) {
           setPoliceRoutes([]);
         }
-
       } catch (err) {
-        console.error('Error fetching incident routes:', err);
+        if (err.name !== 'AbortError') {
+          console.error('Error fetching incident routes:', err);
+          if (isMounted) setUseContextRoutes(true);
+        }
       } finally {
         if (isMounted) setIsLoadingRoutes(false);
       }
@@ -105,7 +158,10 @@ const MapView = () => {
 
     fetchIncidentRoutes();
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+      abortController.abort();
+    };
   }, [selectedIncident]);
 
   const shouldRenderRoute = (type, targetId = null) => {
@@ -115,97 +171,151 @@ const MapView = () => {
     return false;
   };
 
+  const tileUrl = settings.darkTerrainMode
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+
   return (
     <div className="relative w-full h-full rounded-xl overflow-hidden border border-slate-800">
-      
       {isLoadingRoutes && (
         <div className="absolute top-4 left-4 z-[1000] bg-slate-900/90 backdrop-blur-md border border-cyan-500/40 text-cyan-400 text-xs px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-lg">
           <div className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-          <span>Calculating Bypass Route...</span>
+          <span>Calculating Routes...</span>
         </div>
       )}
 
       <MapContainer
-        center={centerNepal}
-        zoom={9}
+        center={selectedIncident?.coordinates || CENTER_NEPAL}
+        zoom={10}
         scrollWheelZoom={true}
         className="w-full h-full bg-slate-950 z-0"
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          url={tileUrl}
         />
+        <MapFlyTo />
 
-        {/* 1. True Detour Bypass Route (Cyan Line - Bypasses Incident Spot) */}
-        {detourPath.length > 0 && shouldRenderRoute('detour') && (
+        {useContextRoutes && <RouteLayer />}
+
+        {selectedIncident?.impactRadiusKm && (
+          <Circle
+            center={selectedIncident.coordinates}
+            radius={selectedIncident.impactRadiusKm * 1000}
+            pathOptions={{
+              color: '#ef4444',
+              fillColor: '#ef4444',
+              fillOpacity: 0.12,
+              weight: 1.5,
+              dashArray: '6, 6',
+            }}
+          />
+        )}
+
+        {!useContextRoutes && detourPath.length > 0 && shouldRenderRoute('detour') && (
           <Polyline
             positions={detourPath}
             pathOptions={{ color: '#06b6d4', weight: 5, opacity: 0.95, dashArray: '8, 8' }}
           >
             <Popup>
               <div className="text-slate-900 font-bold text-xs">
-                🔄 Complete Incident Bypass Track
-                <br /><span className="font-normal text-[10px] text-slate-600">Avoids {selectedIncident.locationName}</span>
+                Bypass Track
+                <br />
+                <span className="font-normal text-[10px] text-slate-600">
+                  Avoids {selectedIncident.locationName}
+                </span>
               </div>
             </Popup>
           </Polyline>
         )}
 
-        {/* 2. Hospital Routes */}
-        {hospitalRoutes.map((hRoute, idx) => (
-          shouldRenderRoute('hospitals', `hospital-${idx}`) && (
-            <Polyline
-              key={`hosp-route-${idx}`}
-              positions={hRoute.coordinates}
-              pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8 }}
+        {!useContextRoutes &&
+          hospitalRoutes.map(
+            (hRoute, idx) =>
+              shouldRenderRoute('hospitals', `hospital-${idx}`) && (
+                <Polyline
+                  key={`hosp-route-${idx}`}
+                  positions={hRoute.coordinates}
+                  pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8 }}
+                >
+                  <Popup>
+                    <div className="text-slate-900 font-bold text-xs">
+                      Route to {hRoute.name}
+                    </div>
+                  </Popup>
+                </Polyline>
+              )
+          )}
+
+        {!useContextRoutes &&
+          policeRoutes.map(
+            (pRoute, idx) =>
+              shouldRenderRoute('police', `police-${idx}`) && (
+                <Polyline
+                  key={`police-route-${idx}`}
+                  positions={pRoute.coordinates}
+                  pathOptions={{ color: '#8b5cf6', weight: 4, opacity: 0.8 }}
+                >
+                  <Popup>
+                    <div className="text-slate-900 font-bold text-xs">
+                      Route to {pRoute.name}
+                    </div>
+                  </Popup>
+                </Polyline>
+              )
+          )}
+
+        {allIncidents.map((incident) => (
+          <IncidentMarker key={incident.id} incident={incident} />
+        ))}
+
+        {affectedVillages
+          .filter((village) => village.affected)
+          .map((village) => (
+            <CircleMarker
+              key={village.id}
+              center={village.coordinates}
+              radius={8}
+              pathOptions={{
+                color: getVillageColor(village.risk),
+                fillColor: getVillageColor(village.risk),
+                fillOpacity: 0.85,
+                weight: 2,
+              }}
             >
+              <Tooltip direction="top">
+                <span className="font-semibold">
+                  {village.name} ({village.risk})
+                </span>
+              </Tooltip>
               <Popup>
-                <div className="text-slate-900 font-bold text-xs">🏥 Route to {hRoute.name}</div>
+                <div className="text-slate-900 p-1">
+                  <h3 className="font-bold text-sm mb-1">{village.name} Village</h3>
+                  <p className="text-xs">
+                    <strong>District:</strong> {village.district}
+                  </p>
+                  <p className="text-xs">
+                    <strong>Population:</strong> {village.population.toLocaleString()}
+                  </p>
+                  <p className="text-xs">
+                    <strong>Distance to Incident:</strong> {village.distanceKm} km
+                  </p>
+                  <p
+                    className="text-xs font-bold mt-1"
+                    style={{ color: getVillageColor(village.risk) }}
+                  >
+                    Calculated Risk: {village.risk}
+                  </p>
+                </div>
               </Popup>
-            </Polyline>
-          )
-        ))}
+            </CircleMarker>
+          ))}
 
-        {/* 3. Police Station Routes */}
-        {policeRoutes.map((pRoute, idx) => (
-          shouldRenderRoute('police', `police-${idx}`) && (
-            <Polyline
-              key={`police-route-${idx}`}
-              positions={pRoute.coordinates}
-              pathOptions={{ color: '#8b5cf6', weight: 4, opacity: 0.8 }}
-            >
-              <Popup>
-                <div className="text-slate-900 font-bold text-xs">👮 Route to {pRoute.name}</div>
-              </Popup>
-            </Polyline>
-          )
-        ))}
-
-        {/* Incident Spot Marker */}
-        {MOCK_INCIDENTS.map((incident) => (
-          <Marker
-            key={incident.id}
-            position={incident.coordinates}
-            icon={incidentIcon}
-            eventHandlers={{
-              click: () => {
-                setSelectedIncident(incident);
-                setActiveRouteType('all');
-              },
-            }}
-          >
-            <Tooltip permanent={selectedIncident?.id === incident.id} direction="top" offset={[0, -10]}>
-              <span className="font-bold text-xs">{incident.type}: {incident.id}</span>
-            </Tooltip>
-          </Marker>
-        ))}
-
-        {/* Facility Markers */}
         {selectedIncident?.nearbyHospitals?.map((hosp, i) => (
           <Marker key={`hosp-${i}`} position={hosp.coordinates} icon={customHospitalMarkerIcon}>
             <Popup>
               <div className="text-xs p-1 text-slate-900">
-                <p className="font-bold text-blue-600">🏥 {hosp.name}</p>
+                <p className="font-bold text-blue-600">{hosp.name}</p>
                 <p>Distance: {hosp.distanceKm} km</p>
               </div>
             </Popup>
@@ -216,16 +326,14 @@ const MapView = () => {
           <Marker key={`pol-${i}`} position={pol.coordinates} icon={customPoliceMarkerIcon}>
             <Popup>
               <div className="text-xs p-1 text-slate-900">
-                <p className="font-bold text-purple-600">👮 {pol.name}</p>
+                <p className="font-bold text-purple-600">{pol.name}</p>
                 <p>Contact: {pol.contact}</p>
               </div>
             </Popup>
           </Marker>
         ))}
-
       </MapContainer>
 
-      {/* Detail Overlay Panel */}
       {selectedIncident && (
         <div className="absolute top-4 right-4 z-[1000] w-80 bg-slate-900/95 border border-slate-700/80 rounded-2xl p-4 shadow-2xl backdrop-blur-md text-slate-100 space-y-3 max-h-[90%] overflow-y-auto">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
@@ -243,49 +351,28 @@ const MapView = () => {
             <p className="text-xs text-slate-400 mt-0.5">{selectedIncident.locationName}</p>
           </div>
 
-          {/* Filter Tabs */}
           <div className="space-y-1">
             <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
               <Eye className="w-3 h-3 text-cyan-400" />
               <span>Visible Route Filter:</span>
             </div>
             <div className="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
-              <button
-                onClick={() => setActiveRouteType('all')}
-                className={`text-[10px] py-1 rounded font-semibold transition ${
-                  activeRouteType === 'all' ? 'bg-slate-700 text-white shadow' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setActiveRouteType('detour')}
-                className={`text-[10px] py-1 rounded font-semibold transition ${
-                  activeRouteType === 'detour' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-cyan-400'
-                }`}
-              >
-                Detour
-              </button>
-              <button
-                onClick={() => setActiveRouteType('hospitals')}
-                className={`text-[10px] py-1 rounded font-semibold transition ${
-                  activeRouteType === 'hospitals' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-blue-400'
-                }`}
-              >
-                Hospitals
-              </button>
-              <button
-                onClick={() => setActiveRouteType('police')}
-                className={`text-[10px] py-1 rounded font-semibold transition ${
-                  activeRouteType === 'police' ? 'bg-purple-600 text-white shadow' : 'text-slate-400 hover:text-purple-400'
-                }`}
-              >
-                Police
-              </button>
+              {['all', 'detour', 'hospitals', 'police'].map((key) => (
+                <button
+                  key={key}
+                  onClick={() => setActiveRouteType(key)}
+                  className={`text-[10px] py-1 rounded font-semibold transition capitalize ${
+                    activeRouteType === key
+                      ? 'bg-slate-700 text-white shadow'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {key === 'all' ? 'All' : key === 'detour' ? 'Detour' : key === 'hospitals' ? 'Hospitals' : 'Police'}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* DETOUR CARD */}
           {selectedIncident.detourRoute && (
             <div
               onClick={() => setActiveRouteType('detour')}
@@ -296,25 +383,29 @@ const MapView = () => {
               }`}
             >
               <div className="flex items-center justify-between text-cyan-400 font-semibold text-xs">
-                <span className="flex items-center gap-1.5"><ArrowRightLeft className="w-3.5 h-3.5" /> Site Avoidance Detour</span>
-                <span className="text-[10px] font-normal text-cyan-300">Isolated</span>
+                <span className="flex items-center gap-1.5">
+                  <ArrowRightLeft className="w-3.5 h-3.5" /> Site Avoidance Detour
+                </span>
               </div>
-              <p className="text-xs font-medium text-slate-200">{selectedIncident.detourRoute.routeName}</p>
-              <p className="text-[10px] text-cyan-300/80">Bypasses hazard zone & reconnects past incident site.</p>
+              <p className="text-xs font-medium text-slate-200">
+                {selectedIncident.detourRoute.routeName}
+              </p>
             </div>
           )}
 
-          {/* HOSPITALS */}
           {selectedIncident.nearbyHospitals && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-slate-300 font-bold text-xs">
-                <span className="flex items-center gap-1.5"><Hospital className="w-3.5 h-3.5 text-blue-400" /> Medical Facilities</span>
+              <div className="flex items-center gap-1.5 text-slate-300 font-bold text-xs">
+                <Hospital className="w-3.5 h-3.5 text-blue-400" /> Medical Facilities
               </div>
               <div className="space-y-1">
                 {selectedIncident.nearbyHospitals.map((hosp, idx) => (
                   <div
                     key={idx}
-                    onClick={() => setActiveRouteType(`hospital-${idx}`)}
+                    onClick={() => {
+                      setActiveRouteType(`hospital-${idx}`);
+                      flyToLocation(hosp.coordinates, 13);
+                    }}
                     className={`flex justify-between items-center text-[11px] p-2 rounded-lg cursor-pointer transition border ${
                       activeRouteType === `hospital-${idx}`
                         ? 'bg-blue-900/60 border-blue-400 ring-1 ring-blue-400'
@@ -329,17 +420,19 @@ const MapView = () => {
             </div>
           )}
 
-          {/* POLICE */}
           {selectedIncident.nearbyPoliceStations && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-slate-300 font-bold text-xs">
-                <span className="flex items-center gap-1.5"><Shield className="w-3.5 h-3.5 text-purple-400" /> Security Posts</span>
+              <div className="flex items-center gap-1.5 text-slate-300 font-bold text-xs">
+                <Shield className="w-3.5 h-3.5 text-purple-400" /> Security Posts
               </div>
               <div className="space-y-1">
                 {selectedIncident.nearbyPoliceStations.map((pol, idx) => (
                   <div
                     key={idx}
-                    onClick={() => setActiveRouteType(`police-${idx}`)}
+                    onClick={() => {
+                      setActiveRouteType(`police-${idx}`);
+                      flyToLocation(pol.coordinates, 13);
+                    }}
                     className={`flex justify-between items-center text-[11px] p-2 rounded-lg cursor-pointer transition border ${
                       activeRouteType === `police-${idx}`
                         ? 'bg-purple-900/60 border-purple-400 ring-1 ring-purple-400'
@@ -356,28 +449,27 @@ const MapView = () => {
         </div>
       )}
 
-      {/* Legend Overlay */}
       <div className="absolute bottom-4 left-4 z-[1000] bg-slate-900/90 backdrop-blur-md p-3 rounded-lg border border-slate-700/60 text-xs text-slate-200 shadow-xl space-y-1.5">
         <div className="font-semibold text-slate-400 uppercase text-[10px] tracking-wider mb-1">
           Route Map Legend
         </div>
-
         <div className="flex items-center gap-2">
-          <span className="w-4 h-1 bg-cyan-400 rounded"></span>
-          <span>Bypass Detour (Full Avoidance)</span>
+          <span className="w-3 h-3 rounded-full bg-red-500/30 border border-red-500" />
+          <span>Hazard Impact Zone</span>
         </div>
-
         <div className="flex items-center gap-2">
-          <span className="w-4 h-1 bg-blue-500 rounded"></span>
+          <span className="w-4 h-1 bg-cyan-400 rounded" />
+          <span>Bypass Detour</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-4 h-1 bg-blue-500 rounded" />
           <span>Hospital Route</span>
         </div>
-
         <div className="flex items-center gap-2">
-          <span className="w-4 h-1 bg-purple-500 rounded"></span>
-          <span>Police Station Route</span>
+          <span className="w-4 h-1 bg-purple-500 rounded" />
+          <span>Police Route</span>
         </div>
       </div>
-
     </div>
   );
 };

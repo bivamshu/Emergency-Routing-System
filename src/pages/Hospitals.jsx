@@ -1,9 +1,10 @@
 // src/pages/Hospitals.jsx
 import React from 'react';
-import { MOCK_HOSPITALS } from '../data/mockHospitals';
 import { UserCheck, Bed, Activity, Pill, Droplet, MapPin } from 'lucide-react';
+import { useEmergency } from '../hooks/useEmergency';
 
 export default function Hospitals() {
+  const { hospitals } = useEmergency();
   const getCapacityColor = (capacity) => {
     if (capacity >= 85) return { text: 'text-red-500', bar: 'bg-red-500' };
     if (capacity >= 60) return { text: 'text-amber-500', bar: 'bg-amber-500' };
@@ -22,7 +23,7 @@ export default function Hospitals() {
 
       {/* Grid Layout (3 Columns) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-8">
-        {MOCK_HOSPITALS.map((hosp) => {
+        {hospitals.map((hosp) => {
           const color = getCapacityColor(hosp.capacity);
 
           return (

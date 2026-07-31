@@ -1,14 +1,14 @@
 // src/pages/Vehicles.jsx
 import React, { useState } from 'react';
-import { MOCK_VEHICLES } from '../data/mockVehicles';
+import { useEmergency } from '../hooks/useEmergency';
 
 export default function Vehicles() {
+  const { vehicles } = useEmergency();
   const [selectedTab, setSelectedTab] = useState('All');
 
   const tabs = ['All', 'Ambulance', 'Helicopter', 'Motorcycle', 'Rescue'];
 
-  // Filter Vehicles based on tab
-  const filteredVehicles = MOCK_VEHICLES.filter((vehicle) => {
+  const filteredVehicles = vehicles.filter((vehicle) => {
     if (selectedTab === 'All') return true;
     return vehicle.type.toLowerCase() === selectedTab.toLowerCase();
   });

@@ -3,12 +3,21 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
-import './index.css'; // or your global Tailwind styles
+import { EmergencyProvider } from './context/EmergencyContext.jsx';
+import { MapProvider } from './context/MapContext.jsx';
+import { SettingsProvider } from './context/SettingsContext.jsx';
+import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <SettingsProvider>
+        <EmergencyProvider>
+          <MapProvider>
+            <App />
+          </MapProvider>
+        </EmergencyProvider>
+      </SettingsProvider>
     </BrowserRouter>
   </React.StrictMode>
 );
