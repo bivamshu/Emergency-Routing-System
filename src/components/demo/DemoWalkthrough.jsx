@@ -25,20 +25,20 @@ const SCRIPTS = {
         note: 'Search: “excavator Class III within 90 minutes”.',
       },
       {
-        label: 'Review Optimization Engines',
-        path: '/optimization',
-        note: 'Canned INC-2841 landslide plan: ranking, isolation, bypass, assignment.',
+        label: 'Capability Search',
+        path: '/capability-search',
+        note: 'Search oxygen ambulances within 30 km; human confirms dispatch.',
         selectIncidentId: 'INC-2841',
       },
       {
         label: 'Ask Gemma',
         path: '/ai-assistant',
-        note: 'Three-village question — confirm a dispatch; then check Audit Log.',
+        note: 'Ask a question yourself — confirm a dispatch; then check Audit Log.',
       },
       {
-        label: 'Review Health Board',
-        path: '/health-board',
-        note: 'Check beds, oxygen, and blood before medevac confirm.',
+        label: 'Casualties report',
+        path: '/casualties',
+        note: 'File flexible injured / missing narrative for a dispatcher.',
       },
       {
         label: 'Audit trail',
@@ -58,7 +58,7 @@ const SCRIPTS = {
       {
         label: 'Active Incidents',
         path: '/incidents',
-        note: 'Dispatch nearest available unit; open AI Rec. for INC-2841.',
+        note: 'Choose a vehicle to dispatch; open AI Rec. for INC-2841; close when done.',
         selectIncidentId: 'INC-2841',
       },
       {

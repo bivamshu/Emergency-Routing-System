@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Send, Users } from 'lucide-react';
 import { useEmergency, useMapState } from '../../hooks/useEmergency';
 import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../context/SettingsContext';
+import IncidentFormModal from '../emergency/IncidentFormModal';
 
 export default function Header() {
   const navigate = useNavigate();
@@ -12,16 +14,16 @@ export default function Header() {
     villages,
     vehicles,
     selectedIncident,
-    addIncident,
-    dispatchVehicle,
     setSelectedIncident,
     setActiveRole,
   } = useEmergency();
   const { user, users, loginAs, can, filterIncidents } = useAuth();
+  const { settings } = useSettings();
   const { flyToLocation } = useMapState();
   const [query, setQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
   const [toast, setToast] = useState(null);
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
 
   const scopedIncidents = useMemo(
     () => filterIncidents(allIncidents),
@@ -107,26 +109,7 @@ export default function Header() {
       showToast('No permission to create incidents');
       return;
     }
-    const loc =
-      user?.district === 'Rasuwa'
-        ? { locationName: 'Manual Report · Rasuwa', coordinates: [28.05, 85.25] }
-        : user?.district === 'Sindhupalchok'
-          ? { locationName: 'Manual Report · Sindhupalchok', coordinates: [27.85, 85.7] }
-          : { locationName: 'Manual Report · Central Nepal', coordinates: [27.9, 85.5] };
-    const created = addIncident({
-      type: 'Reported Hazard',
-      severity: 'High',
-      status: 'Active',
-      ...loc,
-      description: 'Dispatcher-reported incident awaiting field verification.',
-      impactRadiusKm: 8,
-      etaMinutes: 30,
-      actor: user?.name,
-      agencyId: user?.agencyId,
-    });
-    flyToLocation(created.coordinates, 11);
-    showToast(`Created ${created.id}`);
-    navigate('/incidents');
+    setShowIncidentForm(true);
   };
 
   const handleDispatch = () => {
@@ -139,17 +122,13 @@ export default function Header() {
       navigate('/incidents');
       return;
     }
-
-    const available = vehicles.find((v) => v.status === 'Available');
-    if (!available) {
-      showToast('No available vehicles');
-      navigate('/vehicles');
+    if (selectedIncident.status === 'Closed') {
+      showToast('Cannot dispatch to a closed emergency');
       return;
     }
 
-    dispatchVehicle(available.id, selectedIncident.id);
-    showToast(`Dispatched ${available.id} → ${selectedIncident.id}`);
-    navigate('/live-map');
+    showToast('Open Incidents or Capability Search and choose a vehicle/asset — no auto-pick');
+    navigate('/incidents');
   };
 
   return (
@@ -210,12 +189,17 @@ export default function Header() {
           </select>
         </label>
 
-        <span className="bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded-full border border-amber-500/20 font-medium hidden lg:inline">
-          Heavy Rain <span className="text-slate-400 text-[10px] ml-1">32mm/hr</span>
-        </span>
-        <span className="bg-red-500/10 text-red-400 px-2.5 py-1 rounded-full border border-red-500/20 font-medium hidden md:inline">
-          DISASTER LEVEL: HIGH
-        </span>
+        {settings.showWeatherBanner && (
+          <span className="bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded-full border border-amber-500/20 font-medium hidden lg:inline">
+            {settings.weatherLabel}{' '}
+            <span className="text-slate-400 text-[10px] ml-1">{settings.weatherDetail}</span>
+          </span>
+        )}
+        {settings.showDisasterBanner && (
+          <span className="bg-red-500/10 text-red-400 px-2.5 py-1 rounded-full border border-red-500/20 font-medium hidden md:inline">
+            DISASTER LEVEL: {settings.disasterLevel}
+          </span>
+        )}
 
         <div className="h-4 w-[1px] bg-slate-800 my-auto mx-0.5" />
 
@@ -242,6 +226,15 @@ export default function Header() {
           {toast}
         </div>
       )}
+
+      <IncidentFormModal
+        open={showIncidentForm}
+        onClose={(result) => {
+          setShowIncidentForm(false);
+          if (result?.created) navigate('/incidents');
+        }}
+        mode="create"
+      />
     </header>
   );
 }

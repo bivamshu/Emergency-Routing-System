@@ -6,6 +6,7 @@ import { MOCK_VEHICLES } from '../data/mockVehicles';
 import { MOCK_HOSPITALS } from '../data/mockHospitals';
 import { MOCK_RESOURCES } from '../data/mockResources';
 import { VILLAGES } from '../data/villages';
+import { POLICE_POSTS } from '../data/policePosts';
 import {
   AGENCIES,
   REGISTRY_ASSETS,
@@ -30,7 +31,8 @@ export const EmergencyProvider = ({ children }) => {
   const [vehicles, setVehicles] = useState(MOCK_VEHICLES || []);
   const [hospitals, setHospitals] = useState(MOCK_HOSPITALS || []);
   const [resources, setResources] = useState(MOCK_RESOURCES || []);
-  const [villages] = useState(VILLAGES || []);
+  const [villages, setVillages] = useState(VILLAGES || []);
+  const [policePosts, setPolicePosts] = useState(POLICE_POSTS);
   const [agencies] = useState(AGENCIES);
   const [assets, setAssets] = useState(REGISTRY_ASSETS);
   const [personnel, setPersonnel] = useState(PERSONNEL);
@@ -39,6 +41,7 @@ export const EmergencyProvider = ({ children }) => {
   const [warehouses, setWarehouses] = useState(WAREHOUSES);
   const [missions, setMissions] = useState(MISSIONS);
   const [fieldReports, setFieldReports] = useState([]);
+  const [casualtyReports, setCasualtyReports] = useState([]);
   const [timeline, setTimeline] = useState(() =>
     (MOCK_INCIDENTS || []).flatMap((inc, idx) => [
       {
@@ -87,12 +90,19 @@ export const EmergencyProvider = ({ children }) => {
       coordinates: newIncidentData.coordinates || [27.85, 85.65],
       reportedAt: newIncidentData.reportedAt || new Date().toISOString(),
       description: newIncidentData.description || '',
-      affectedPopulation: newIncidentData.affectedPopulation || 0,
-      impactRadiusKm: newIncidentData.impactRadiusKm || 5,
+      affectedPopulation: Number(newIncidentData.affectedPopulation) || 0,
+      impactRadiusKm: Number(newIncidentData.impactRadiusKm) || 5,
       etaMinutes: newIncidentData.etaMinutes || 30,
       assignedVehicles: newIncidentData.assignedVehicles || [],
       nearbyPoliceStations: newIncidentData.nearbyPoliceStations || [],
       nearbyHospitals: newIncidentData.nearbyHospitals || [],
+      updates: newIncidentData.updates || [],
+      casualtySummary: newIncidentData.casualtySummary || {
+        injured: null,
+        dead: null,
+        missing: null,
+        notes: '',
+      },
       ...newIncidentData,
     };
 
@@ -106,6 +116,135 @@ export const EmergencyProvider = ({ children }) => {
       message: `${createdIncident.id} opened — ${createdIncident.type}`,
     });
     return createdIncident;
+  }, [appendTimeline]);
+
+  const updateIncident = useCallback((incidentId, patch, meta = {}) => {
+    setIncidents((prev) => {
+      const updated = prev.map((inc) => {
+        if (inc.id !== incidentId) return inc;
+        const next = { ...inc, ...patch, updatedAt: new Date().toISOString() };
+        if (meta.note) {
+          const entry = {
+            id: `UPD-${Date.now().toString().slice(-5)}`,
+            at: new Date().toISOString(),
+            actor: meta.actor || 'Dispatcher',
+            note: meta.note,
+          };
+          next.updates = [entry, ...(inc.updates || [])];
+        }
+        return next;
+      });
+      setSelectedIncident((cur) => {
+        if (cur?.id === incidentId) return updated.find((i) => i.id === incidentId) || cur;
+        return cur;
+      });
+      return updated;
+    });
+    if (meta.note || patch.status) {
+      appendTimeline({
+        incidentId,
+        type: patch.status ? 'status_change' : 'incident_update',
+        actor: meta.actor || 'Dispatcher',
+        message:
+          meta.note ||
+          `${incidentId} updated${patch.status ? ` → ${patch.status}` : ''}`,
+      });
+    }
+  }, [appendTimeline]);
+
+  const closeIncident = useCallback((incidentId, { actor, resolutionNote } = {}) => {
+    updateIncident(
+      incidentId,
+      { status: 'Closed', closedAt: new Date().toISOString() },
+      {
+        actor: actor || 'Dispatcher',
+        note: resolutionNote || 'Emergency closed by dispatcher',
+      }
+    );
+  }, [updateIncident]);
+
+  const addVehicle = useCallback((vehicleData) => {
+    const id = vehicleData.id || `VEH-${Date.now().toString().slice(-4)}`;
+    const { id: _ignore, ...rest } = vehicleData;
+    const vehicle = {
+      type: 'Ambulance',
+      name: id,
+      coordinates: [27.7, 85.3],
+      gpsLocation: '',
+      fuel: 80,
+      staff: 2,
+      capacity: 4,
+      status: 'Available',
+      eta: '--',
+      health: 'Good',
+      ...rest,
+      id,
+    };
+    setVehicles((prev) => [vehicle, ...prev]);
+    appendTimeline({
+      type: 'fleet_add',
+      actor: vehicleData.actor || 'Dispatcher',
+      message: `Vehicle added ${id} (${vehicle.type})`,
+    });
+    return vehicle;
+  }, [appendTimeline]);
+
+  const addCasualtyReport = useCallback((report) => {
+    const entry = {
+      id: `CAS-${Date.now().toString().slice(-5)}`,
+      createdAt: new Date().toISOString(),
+      incidentId: report.incidentId || null,
+      reporterName: report.reporterName || 'Dispatcher',
+      locationName: report.locationName || '',
+      coordinates: report.coordinates || null,
+      injured: report.injured === '' || report.injured == null ? null : Number(report.injured),
+      dead: report.dead === '' || report.dead == null ? null : Number(report.dead),
+      missing: report.missing === '' || report.missing == null ? null : Number(report.missing),
+      narrative: report.narrative || '',
+      source: report.source || 'dispatcher',
+      unverified: report.unverified !== false,
+      ...report,
+    };
+    setCasualtyReports((prev) => [entry, ...prev]);
+
+    if (entry.incidentId) {
+      setIncidents((prev) =>
+        prev.map((inc) => {
+          if (inc.id !== entry.incidentId) return inc;
+          const cs = { ...(inc.casualtySummary || {}) };
+          if (entry.injured != null) cs.injured = (cs.injured || 0) + entry.injured;
+          if (entry.dead != null) cs.dead = (cs.dead || 0) + entry.dead;
+          if (entry.missing != null) cs.missing = (cs.missing || 0) + entry.missing;
+          if (entry.narrative) {
+            cs.notes = [cs.notes, entry.narrative].filter(Boolean).join(' | ');
+          }
+          return { ...inc, casualtySummary: cs };
+        })
+      );
+    }
+
+    appendTimeline({
+      incidentId: entry.incidentId,
+      type: 'casualty_report',
+      actor: entry.reporterName,
+      message: `Casualty/missing report ${entry.id}${entry.incidentId ? ` on ${entry.incidentId}` : ''}`,
+    });
+    return entry;
+  }, [appendTimeline]);
+
+  const replaceOperationalData = useCallback((payload = {}) => {
+    if (payload.incidents) setIncidents(payload.incidents);
+    if (payload.vehicles) setVehicles(payload.vehicles);
+    if (payload.hospitals) setHospitals(payload.hospitals);
+    if (payload.villages) setVillages(payload.villages);
+    if (payload.policePosts) setPolicePosts(payload.policePosts);
+    if (payload.assets) setAssets(payload.assets);
+    if (payload.roadSegments) setRoadSegments(payload.roadSegments);
+    appendTimeline({
+      type: 'data_import',
+      actor: payload.actor || 'Dispatcher',
+      message: payload.message || 'Operational data replaced from authentic import',
+    });
   }, [appendTimeline]);
 
   const updateIncidentStatus = useCallback((incidentId, status) => {
@@ -459,6 +598,7 @@ export const EmergencyProvider = ({ children }) => {
       hospitals,
       resources,
       villages,
+      policePosts,
       agencies,
       assets,
       personnel,
@@ -467,16 +607,22 @@ export const EmergencyProvider = ({ children }) => {
       warehouses,
       missions,
       fieldReports,
+      casualtyReports,
       timeline,
       ingestLog,
       filterSeverity,
       activeRole,
       selectIncident,
       addIncident,
+      updateIncident,
+      closeIncident,
       updateIncidentStatus,
       dispatchVehicle,
       dispatchAsset,
       addFieldReport,
+      addCasualtyReport,
+      addVehicle,
+      replaceOperationalData,
       appendTimeline,
       recordIngest,
       updateShelterOccupancy,
@@ -505,6 +651,8 @@ export const EmergencyProvider = ({ children }) => {
       setRoadSegments,
       setShelters,
       setWarehouses,
+      setVillages,
+      setPolicePosts,
       setActiveRole,
     }),
     [
@@ -515,6 +663,7 @@ export const EmergencyProvider = ({ children }) => {
       hospitals,
       resources,
       villages,
+      policePosts,
       agencies,
       assets,
       personnel,
@@ -523,16 +672,22 @@ export const EmergencyProvider = ({ children }) => {
       warehouses,
       missions,
       fieldReports,
+      casualtyReports,
       timeline,
       ingestLog,
       filterSeverity,
       activeRole,
       selectIncident,
       addIncident,
+      updateIncident,
+      closeIncident,
       updateIncidentStatus,
       dispatchVehicle,
       dispatchAsset,
       addFieldReport,
+      addCasualtyReport,
+      addVehicle,
+      replaceOperationalData,
       appendTimeline,
       recordIngest,
       updateShelterOccupancy,

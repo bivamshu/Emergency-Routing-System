@@ -38,8 +38,6 @@ export default function AIAssistant() {
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
-    if (!can('ask_gemma')) return;
-    const q = briefPrompt(settings.languageNepali) || SUGGESTED_PROMPTS[0];
     const time = new Date().toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -49,19 +47,10 @@ export default function AIAssistant() {
       {
         id: 1,
         sender: 'system',
-        text: `Gemma decision support ready (packet ${CONTEXT_PACKET_SCHEMA_VERSION}). Identity ${user?.role || '—'} · Focus ${selectedIncident?.id || 'none'} · ${allIncidents.length} incidents · ${assets.length} registry assets.`,
+        text: `Gemma decision support ready (packet ${CONTEXT_PACKET_SCHEMA_VERSION}). Identity ${user?.role || '—'} · Focus ${selectedIncident?.id || 'none'} · ${allIncidents.length} incidents · ${assets.length} registry assets. Ask a question when you are ready — nothing runs automatically.`,
         time,
       },
     ]);
-    ask(q, { source: 'ai-assistant-seed' })
-      .then((result) => {
-        setMessages((prev) => [
-          ...prev,
-          { id: 2, sender: 'user', text: q, time },
-          { id: 3, sender: 'ai', time, result },
-        ]);
-      })
-      .catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

@@ -6,6 +6,9 @@ import { useEmergency, useMapState } from '../hooks/useEmergency';
 import { useGemma } from '../hooks/useGemma';
 import GemmaRecommendation from '../components/emergency/GemmaRecommendation';
 import { useAuth } from '../context/AuthContext';
+import IncidentFormModal from '../components/emergency/IncidentFormModal';
+import { useSettings } from '../context/SettingsContext';
+import { notifyOperator } from '../utils/notify';
 
 export default function Incidents() {
   const navigate = useNavigate();
@@ -15,13 +18,18 @@ export default function Incidents() {
     selectedIncident,
     setSelectedIncident,
     dispatchVehicle,
+    closeIncident,
   } = useEmergency();
-  const { filterIncidents, can } = useAuth();
+  const { filterIncidents, can, user } = useAuth();
+  const { settings } = useSettings();
   const { flyToLocation } = useMapState();
   const { ask, confirmAction, loading, error, lastResult } = useGemma();
   const [detailsIncident, setDetailsIncident] = useState(null);
   const [showAiPanel, setShowAiPanel] = useState(false);
   const [toast, setToast] = useState(null);
+  const [editIncident, setEditIncident] = useState(null);
+  const [dispatchPick, setDispatchPick] = useState(null);
+  const [pickedVehicleId, setPickedVehicleId] = useState('');
 
   const incidents = useMemo(
     () => filterIncidents(allIncidents),
@@ -52,6 +60,9 @@ export default function Incidents() {
         return 'bg-blue-600/20 text-blue-400 border-blue-500/40';
       case 'dispatched':
         return 'bg-amber-500/20 text-amber-400 border-amber-500/40';
+      case 'closed':
+      case 'resolved':
+        return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
       case 'pending':
       case 'active':
         return 'bg-slate-700/40 text-slate-400 border-slate-600/40';
@@ -65,15 +76,44 @@ export default function Incidents() {
       showToast('No dispatch permission');
       return;
     }
-    setSelectedIncident(inc);
-    const available = vehicles.find((v) => v.status === 'Available');
-    if (!available) {
-      showToast('No available vehicles to dispatch');
+    if (inc.status === 'Closed') {
+      showToast('Emergency is closed');
       return;
     }
-    dispatchVehicle(available.id, inc.id);
-    flyToLocation(inc.coordinates, 12);
-    showToast(`Dispatched ${available.id} → ${inc.id}`);
+    setSelectedIncident(inc);
+    setDispatchPick(inc);
+    setPickedVehicleId('');
+  };
+
+  const confirmManualDispatch = () => {
+    if (!dispatchPick || !pickedVehicleId) {
+      showToast('Choose a vehicle');
+      return;
+    }
+    dispatchVehicle(pickedVehicleId, dispatchPick.id);
+    flyToLocation(dispatchPick.coordinates, 12);
+    notifyOperator(settings, {
+      title: 'Dispatch confirmed',
+      body: `${pickedVehicleId} → ${dispatchPick.id}`,
+      tone: 'dispatch',
+    });
+    showToast(`Dispatched ${pickedVehicleId} → ${dispatchPick.id}`);
+    setDispatchPick(null);
+    navigate('/live-map');
+  };
+
+  const handleClose = (inc) => {
+    if (!can('dispatch')) {
+      showToast('No permission to close');
+      return;
+    }
+    const note = window.prompt(
+      'Close this emergency? Add a short resolution note (optional):',
+      'Operations concluded'
+    );
+    if (note === null) return;
+    closeIncident(inc.id, { actor: user?.name, resolutionNote: note });
+    showToast(`Closed ${inc.id}`);
   };
 
   const handleAiRec = async (inc) => {
@@ -182,13 +222,28 @@ export default function Incidents() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-2">
+            <p className="text-xs text-slate-400 mt-1">
+              Affected (est.):{' '}
+              <span className="font-mono text-slate-200">
+                {inc.affectedPopulation ?? '—'}
+              </span>
+              {inc.casualtySummary &&
+                (inc.casualtySummary.injured != null ||
+                  inc.casualtySummary.missing != null) && (
+                  <span className="text-rose-300/90 ml-2">
+                    · cas/miss logged
+                  </span>
+                )}
+            </p>
+
+            <div className="grid grid-cols-2 gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => handleDispatch(inc)}
-                className="bg-blue-600/80 hover:bg-blue-600 text-white text-xs font-semibold py-2 rounded-xl border border-blue-500/30 transition-colors"
+                disabled={inc.status === 'Closed'}
+                className="bg-blue-600/80 hover:bg-blue-600 text-white text-xs font-semibold py-2 rounded-xl border border-blue-500/30 transition-colors disabled:opacity-40"
               >
-                Dispatch
+                Dispatch…
               </button>
               <button
                 type="button"
@@ -199,11 +254,27 @@ export default function Incidents() {
               </button>
               <button
                 type="button"
+                onClick={() => setEditIncident(inc)}
+                className="bg-slate-800/80 hover:bg-slate-800 text-slate-200 text-xs font-semibold py-2 rounded-xl border border-slate-700/60 transition-colors"
+              >
+                Update info
+              </button>
+              <button
+                type="button"
                 onClick={() => handleAiRec(inc)}
                 className="bg-purple-900/30 hover:bg-purple-900/50 text-purple-300 text-xs font-semibold py-2 rounded-xl border border-purple-500/30 transition-colors"
               >
                 AI Rec.
               </button>
+              {inc.status !== 'Closed' && (
+                <button
+                  type="button"
+                  onClick={() => handleClose(inc)}
+                  className="col-span-2 bg-emerald-950/40 hover:bg-emerald-900/50 text-emerald-300 text-xs font-semibold py-2 rounded-xl border border-emerald-700/40 transition-colors"
+                >
+                  Close emergency
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -334,6 +405,56 @@ export default function Incidents() {
             >
               Open Live Map
             </button>
+          </div>
+        </div>
+      )}
+
+      <IncidentFormModal
+        open={!!editIncident}
+        incident={editIncident}
+        mode="edit"
+        onClose={() => setEditIncident(null)}
+      />
+
+      {dispatchPick && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 space-y-3 text-xs shadow-2xl">
+            <h3 className="text-sm font-bold">
+              Choose vehicle for {dispatchPick.id}
+            </h3>
+            <p className="text-slate-400">
+              No automatic assignment — pick the unit you want to send.
+            </p>
+            <select
+              value={pickedVehicleId}
+              onChange={(e) => setPickedVehicleId(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
+            >
+              <option value="">Select…</option>
+              {vehicles
+                .filter((v) => v.status === 'Available' || v.status === 'available')
+                .map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.id} · {v.type} · {v.status}
+                  </option>
+                ))}
+            </select>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDispatchPick(null)}
+                className="flex-1 py-2 rounded-xl border border-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmManualDispatch}
+                className="flex-1 py-2 rounded-xl bg-blue-600 text-white font-bold"
+              >
+                Confirm dispatch
+              </button>
+            </div>
           </div>
         </div>
       )}

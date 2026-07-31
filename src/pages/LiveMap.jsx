@@ -19,6 +19,11 @@ import RouteLayer from '../components/map/RouteLayer';
 import MapFlyTo from '../components/map/MapFlyTo';
 import AIRouteDetails from '../components/emergency/AIRouteDetails';
 import { Eye, Users } from 'lucide-react';
+import {
+  MAP_COLORS,
+  LIVE_MAP_LAYER_LEGEND,
+  ROUTE_LEGEND,
+} from '../utils/mapColors';
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -28,24 +33,31 @@ L.Icon.Default.mergeOptions({
 });
 
 export default function LiveMap() {
-  const { allIncidents, selectedIncident, vehicles, hospitals, villages } = useEmergency();
+  const { allIncidents, selectedIncident, vehicles, hospitals, villages, policePosts } =
+    useEmergency();
   const { activeLayerFilters, toggleLayer, mapCenter, zoomLevel } = useMapState();
   const { settings } = useSettings();
 
   const getRiskColor = (risk) => {
     switch (risk?.toLowerCase()) {
       case 'critical':
-        return '#ef4444';
+        return MAP_COLORS.villageCritical;
       case 'high':
-        return '#f59e0b';
+        return MAP_COLORS.villageHigh;
       case 'medium':
-        return '#3b82f6';
+        return MAP_COLORS.villageMedium;
       default:
-        return '#10b981';
+        return MAP_COLORS.villageLow;
     }
   };
 
-  const policeStations = allIncidents.flatMap((inc) => inc.nearbyPoliceStations || []);
+  const openIncidents = allIncidents.filter((i) => i.status !== 'Closed');
+  const policeStations = [
+    ...policePosts,
+    ...openIncidents.flatMap((inc) => inc.nearbyPoliceStations || []),
+  ].filter(
+    (p, idx, arr) => arr.findIndex((x) => x.id === p.id) === idx
+  );
 
   const tileUrl = settings.darkTerrainMode
     ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
@@ -73,8 +85,8 @@ export default function LiveMap() {
               center={selectedIncident.coordinates}
               radius={selectedIncident.impactRadiusKm * 1000}
               pathOptions={{
-                color: '#ef4444',
-                fillColor: '#ef4444',
+                color: MAP_COLORS.hazard,
+                fillColor: MAP_COLORS.hazard,
                 fillOpacity: 0.12,
                 weight: 1.5,
                 dashArray: '6, 6',
@@ -124,6 +136,7 @@ export default function LiveMap() {
                             {village.population?.toLocaleString()}
                           </span>
                         </div>
+                        <p className="text-[10px]">Risk: {village.baseRisk}</p>
                       </div>
                     </Popup>
                   </CircleMarker>
@@ -132,7 +145,9 @@ export default function LiveMap() {
             })}
 
           {activeLayerFilters.showIncidents &&
-            allIncidents.map((inc) => <IncidentMarker key={inc.id} incident={inc} permanentTooltip />)}
+            openIncidents.map((inc) => (
+              <IncidentMarker key={inc.id} incident={inc} permanentTooltip />
+            ))}
 
           {activeLayerFilters.showPolice &&
             policeStations.map((pol) => (
@@ -142,13 +157,13 @@ export default function LiveMap() {
                 radius={6}
                 pathOptions={{
                   color: '#ffffff',
-                  fillColor: '#06b6d4',
+                  fillColor: MAP_COLORS.policeMarker,
                   fillOpacity: 1,
                   weight: 2,
                 }}
               >
                 <Tooltip permanent direction="top" offset={[0, -8]}>
-                  <span className="font-bold text-[10px] text-cyan-200 bg-cyan-950/90 px-1.5 py-0.5 rounded border border-cyan-800 shadow-md">
+                  <span className="font-bold text-[10px] text-purple-200 bg-purple-950/90 px-1.5 py-0.5 rounded border border-purple-800 shadow-md">
                     {pol.name}
                   </span>
                 </Tooltip>
@@ -167,7 +182,7 @@ export default function LiveMap() {
                   radius={6}
                   pathOptions={{
                     color: '#ffffff',
-                    fillColor: '#3b82f6',
+                    fillColor: MAP_COLORS.vehicle,
                     fillOpacity: 1,
                     weight: 2,
                   }}
@@ -177,7 +192,7 @@ export default function LiveMap() {
                     direction="right"
                     offset={[8, 0]}
                   >
-                    <span className="font-bold text-[10px] text-blue-200 bg-blue-950/90 px-1.5 py-0.5 rounded border border-blue-800 shadow-md">
+                    <span className="font-bold text-[10px] text-amber-200 bg-amber-950/90 px-1.5 py-0.5 rounded border border-amber-800 shadow-md">
                       {v.id} ({v.status})
                     </span>
                   </Tooltip>
@@ -197,13 +212,13 @@ export default function LiveMap() {
                   radius={6}
                   pathOptions={{
                     color: '#ffffff',
-                    fillColor: '#a855f7',
+                    fillColor: MAP_COLORS.hospitalMarker,
                     fillOpacity: 1,
                     weight: 2,
                   }}
                 >
                   <Tooltip permanent direction="left" offset={[-8, 0]}>
-                    <span className="font-bold text-[10px] text-purple-200 bg-purple-950/90 px-1.5 py-0.5 rounded border border-purple-800 shadow-md">
+                    <span className="font-bold text-[10px] text-blue-200 bg-blue-950/90 px-1.5 py-0.5 rounded border border-blue-800 shadow-md">
                       {hosp.name}
                     </span>
                   </Tooltip>
@@ -215,22 +230,19 @@ export default function LiveMap() {
         <div className="absolute top-4 right-4 z-[1000] bg-slate-900/85 backdrop-blur-md border border-slate-800 p-4 rounded-2xl shadow-2xl space-y-3 w-64 text-xs">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
             <h2 className="font-bold text-slate-100 flex items-center gap-1.5 text-xs">
-              <Eye className="w-4 h-4 text-blue-400" /> Map Display Layers
+              <Eye className="w-4 h-4 text-blue-400" /> Layers & Path Colors
             </h2>
           </div>
 
           <div className="space-y-2 font-medium text-slate-300 text-[11px]">
-            {[
-              { key: 'showVillages', label: 'Villages & Risk', color: 'bg-amber-500' },
-              { key: 'showIncidents', label: 'Incidents', color: 'bg-red-500' },
-              { key: 'showPolice', label: 'Police Stations', color: 'bg-cyan-500' },
-              { key: 'showVehicles', label: 'Fleet Vehicles', color: 'bg-blue-500' },
-              { key: 'showHospitals', label: 'Hospitals', color: 'bg-purple-500' },
-              { key: 'showHazardBuffer', label: 'Hazard Zone & Routes', color: 'bg-emerald-500' },
-            ].map((layer) => (
+            {LIVE_MAP_LAYER_LEGEND.map((layer) => (
               <label key={layer.key} className="flex items-center justify-between cursor-pointer">
                 <span className="flex items-center gap-2">
-                  <span className={`w-2.5 h-2.5 rounded-full ${layer.color}`} /> {layer.label}
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: layer.color }}
+                  />{' '}
+                  {layer.label}
                 </span>
                 <input
                   type="checkbox"
@@ -239,6 +251,31 @@ export default function LiveMap() {
                   className="rounded accent-blue-600 cursor-pointer"
                 />
               </label>
+            ))}
+          </div>
+
+          <div className="border-t border-slate-800 pt-2 space-y-1.5">
+            <p className="text-[9px] uppercase tracking-wider text-slate-500">Route index</p>
+            {ROUTE_LEGEND.map((r) => (
+              <div key={r.label} className="flex items-center gap-2 text-[10px] text-slate-400">
+                <span
+                  className="h-0.5 w-6 rounded"
+                  style={{
+                    backgroundColor: r.color,
+                    borderTop:
+                      r.style === 'dashed' ? `2px dashed ${r.color}` : `2px solid ${r.color}`,
+                    background: r.style === 'dashed' ? 'transparent' : r.color,
+                  }}
+                />
+                <span
+                  className="inline-block w-8 border-t-2"
+                  style={{
+                    borderColor: r.color,
+                    borderStyle: r.style === 'dashed' ? 'dashed' : 'solid',
+                  }}
+                />
+                {r.label}
+              </div>
             ))}
           </div>
         </div>

@@ -131,7 +131,7 @@ export default function AfterActionBoard() {
         <h2 className="text-sm font-bold">Recent COP / Gemma activity</h2>
         {metrics.recentActivity.length === 0 && (
           <p className="text-xs text-slate-500">
-            No audit entries yet — run Gemma briefs or partner drill.
+            No audit entries yet — run Gemma briefs or confirm a dispatch.
           </p>
         )}
         {metrics.recentActivity.map((r) => (

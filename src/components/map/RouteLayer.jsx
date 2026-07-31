@@ -8,9 +8,10 @@ import {
   getPointToPointRoute,
 } from '../../api/routingService';
 import { Loader2 } from 'lucide-react';
+import { MAP_COLORS } from '../../utils/mapColors';
 
 export default function RouteLayer() {
-  const { selectedIncident, vehicles, hospitals } = useEmergency();
+  const { selectedIncident, vehicles, hospitals, policePosts } = useEmergency();
   const { activeLayerFilters } = useMapState();
 
   const [isLoading, setIsLoading] = useState(false);
@@ -76,14 +77,15 @@ export default function RouteLayer() {
             .slice(0, 3);
         }
 
-        // 3. Police routes
+        // 3. Police routes — incident list or nearby COP posts
         let securityRoutes = [];
-        if (selectedIncident.nearbyPoliceStations?.length > 0) {
-          securityRoutes = await getFacilityRoutes(
-            incCoords,
-            selectedIncident.nearbyPoliceStations,
-            signal
-          );
+        const policeFacilities =
+          selectedIncident.nearbyPoliceStations?.length > 0
+            ? selectedIncident.nearbyPoliceStations
+            : (policePosts || []).slice(0, 8);
+        if (policeFacilities.length > 0) {
+          const allPol = await getFacilityRoutes(incCoords, policeFacilities, signal);
+          securityRoutes = allPol.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, 3);
         }
 
         // 4. Dispatched vehicle routes
@@ -139,7 +141,7 @@ export default function RouteLayer() {
     return () => {
       abortController.abort();
     };
-  }, [selectedIncident, vehicles, hospitals]);
+  }, [selectedIncident, vehicles, hospitals, policePosts]);
 
   return (
     <>
@@ -155,7 +157,7 @@ export default function RouteLayer() {
           <Polyline
             positions={routesState.bypassRoute.coordinates}
             pathOptions={{
-              color: '#06b6d4',
+              color: MAP_COLORS.bypass,
               weight: 5,
               dashArray: '8, 8',
               opacity: 0.9,
@@ -184,7 +186,7 @@ export default function RouteLayer() {
           <Polyline
             key={`hosp-route-${hRoute.facilityId}`}
             positions={hRoute.coordinates}
-            pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8 }}
+            pathOptions={{ color: MAP_COLORS.hospital, weight: 4, opacity: 0.8 }}
           >
             <Tooltip sticky>
               <span className="font-bold text-xs bg-slate-900 text-blue-300 px-2 py-1 rounded border border-blue-700 shadow-md">
@@ -199,7 +201,7 @@ export default function RouteLayer() {
           <Polyline
             key={`pol-route-${pRoute.facilityId}`}
             positions={pRoute.coordinates}
-            pathOptions={{ color: '#8b5cf6', weight: 4, opacity: 0.8 }}
+            pathOptions={{ color: MAP_COLORS.police, weight: 4, opacity: 0.8 }}
           >
             <Tooltip sticky>
               <span className="font-bold text-xs bg-slate-900 text-purple-300 px-2 py-1 rounded border border-purple-700 shadow-md">
@@ -215,7 +217,7 @@ export default function RouteLayer() {
             key={`dispatch-route-${dRoute.vehicleId}`}
             positions={dRoute.coordinates}
             pathOptions={{
-              color: '#f59e0b',
+              color: MAP_COLORS.dispatch,
               weight: 5,
               dashArray: '6, 6',
               opacity: 0.95,

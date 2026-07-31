@@ -454,20 +454,24 @@ const MapView = () => {
           Route Map Legend
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-red-500/30 border border-red-500" />
+          <span className="w-3 h-3 rounded-full border" style={{ backgroundColor: '#ef444433', borderColor: '#ef4444' }} />
           <span>Hazard Impact Zone</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-4 h-1 bg-cyan-400 rounded" />
+          <span className="w-4 h-1 rounded" style={{ backgroundColor: '#06b6d4' }} />
           <span>Bypass Detour</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-4 h-1 bg-blue-500 rounded" />
+          <span className="w-4 h-1 rounded" style={{ backgroundColor: '#3b82f6' }} />
           <span>Hospital Route</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-4 h-1 bg-purple-500 rounded" />
+          <span className="w-4 h-1 rounded" style={{ backgroundColor: '#8b5cf6' }} />
           <span>Police Route</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-4 h-1 rounded border-t-2 border-dashed" style={{ borderColor: '#f59e0b' }} />
+          <span>Dispatch Route</span>
         </div>
       </div>
     </div>

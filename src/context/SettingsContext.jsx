@@ -3,10 +3,10 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 
 const STORAGE_KEY = 'margadarshan-settings';
 
-const DEFAULT_SETTINGS = {
+export const DEFAULT_SETTINGS = {
   emailAlerts: true,
   smsDispatch: true,
-  browserPush: true,
+  browserPush: false,
   soundAlerts: true,
   defaultMapCenter: true,
   autoZoom: true,
@@ -14,17 +14,22 @@ const DEFAULT_SETTINGS = {
   darkTerrainMode: true,
   gemmaAutoSuggestions: true,
   routeConfidenceThreshold: true,
-  autoDispatchRecommendations: true,
   languageNepali: false,
+  showWeatherBanner: true,
+  showDisasterBanner: true,
+  weatherLabel: 'Heavy Rain',
+  weatherDetail: '32mm/hr',
+  disasterLevel: 'HIGH',
+  mapZoomDefault: 10,
 };
 
 function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
+    if (!raw) return { ...DEFAULT_SETTINGS };
     return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
   } catch {
-    return DEFAULT_SETTINGS;
+    return { ...DEFAULT_SETTINGS };
   }
 }
 
@@ -45,9 +50,13 @@ export const SettingsProvider = ({ children }) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const resetSettings = useCallback(() => {
+    setSettings({ ...DEFAULT_SETTINGS });
+  }, []);
+
   const value = useMemo(
-    () => ({ settings, toggleSetting, updateSettings, setSettings }),
-    [settings, toggleSetting, updateSettings]
+    () => ({ settings, toggleSetting, updateSettings, setSettings, resetSettings }),
+    [settings, toggleSetting, updateSettings, resetSettings]
   );
 
   return (
