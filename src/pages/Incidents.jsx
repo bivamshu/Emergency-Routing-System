@@ -1,10 +1,11 @@
 // src/pages/Incidents.jsx
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldAlert, MapPin, Building2, Radio, Navigation } from 'lucide-react';
 import { useEmergency, useMapState } from '../hooks/useEmergency';
 import { useGemma } from '../hooks/useGemma';
 import GemmaRecommendation from '../components/emergency/GemmaRecommendation';
+import { useAuth } from '../context/AuthContext';
 
 export default function Incidents() {
   const navigate = useNavigate();
@@ -15,11 +16,17 @@ export default function Incidents() {
     setSelectedIncident,
     dispatchVehicle,
   } = useEmergency();
+  const { filterIncidents, can } = useAuth();
   const { flyToLocation } = useMapState();
   const { ask, confirmAction, loading, error, lastResult } = useGemma();
   const [detailsIncident, setDetailsIncident] = useState(null);
   const [showAiPanel, setShowAiPanel] = useState(false);
   const [toast, setToast] = useState(null);
+
+  const incidents = useMemo(
+    () => filterIncidents(allIncidents),
+    [filterIncidents, allIncidents]
+  );
 
   const showToast = (msg) => {
     setToast(msg);
@@ -54,6 +61,10 @@ export default function Incidents() {
   };
 
   const handleDispatch = (inc) => {
+    if (!can('dispatch')) {
+      showToast('No dispatch permission');
+      return;
+    }
     setSelectedIncident(inc);
     const available = vehicles.find((v) => v.status === 'Available');
     if (!available) {
@@ -66,6 +77,10 @@ export default function Incidents() {
   };
 
   const handleAiRec = async (inc) => {
+    if (!can('ask_gemma')) {
+      showToast('No Gemma permission for this identity');
+      return;
+    }
     setSelectedIncident(inc);
     flyToLocation(inc.coordinates, 12);
     setShowAiPanel(true);
@@ -91,13 +106,13 @@ export default function Incidents() {
             <ShieldAlert className="w-5 h-5 text-red-500" /> Active Incidents
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Hazard assessment & bypass navigation routing ({allIncidents.length} open)
+            Hazard assessment & bypass navigation routing ({incidents.length} in scope)
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-8">
-        {allIncidents.map((inc) => (
+        {incidents.map((inc) => (
           <div
             key={inc.id}
             className={`bg-slate-900/50 border rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-slate-700/80 transition-all shadow-lg ${

@@ -3,12 +3,14 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPinned, Siren, Users } from 'lucide-react';
 import { useEmergency, useMapState } from '../../hooks/useEmergency';
+import { useAuth } from '../../context/AuthContext';
 
 const DISTRICTS = ['All', 'Sindhupalchok', 'Rasuwa', 'Nuwakot', 'Kathmandu'];
 
 export default function DistrictBoard() {
   const navigate = useNavigate();
-  const [district, setDistrict] = useState('Sindhupalchok');
+  const { user, filterIncidents, filterAssets, scopeDistrict } = useAuth();
+  const [district, setDistrict] = useState(scopeDistrict || 'Sindhupalchok');
   const {
     allIncidents,
     assets,
@@ -23,18 +25,23 @@ export default function DistrictBoard() {
   const { flyToLocation } = useMapState();
 
   useEffect(() => {
-    setActiveRole('CDO');
-  }, [setActiveRole]);
+    setActiveRole(user?.role || 'CDO');
+    if (user?.district) setDistrict(user.district);
+  }, [setActiveRole, user]);
 
   const filteredIncidents = useMemo(() => {
-    if (district === 'All') return allIncidents;
-    return allIncidents.filter((i) =>
-      (i.locationName || '').toLowerCase().includes(district.toLowerCase()) ||
-      (i.locationName || '').toLowerCase().includes(
-        district === 'Sindhupalchok' ? 'sindhu' : district.toLowerCase().slice(0, 5)
-      )
+    const scoped = filterIncidents(allIncidents);
+    if (district === 'All') return scoped;
+    return scoped.filter(
+      (i) =>
+        (i.locationName || '').toLowerCase().includes(district.toLowerCase()) ||
+        (i.locationName || '')
+          .toLowerCase()
+          .includes(
+            district === 'Sindhupalchok' ? 'sindhu' : district.toLowerCase().slice(0, 5)
+          )
     );
-  }, [allIncidents, district]);
+  }, [allIncidents, district, filterIncidents]);
 
   const localAgencies = useMemo(() => {
     if (district === 'All') return agencies;
@@ -44,9 +51,10 @@ export default function DistrictBoard() {
   }, [agencies, district]);
 
   const localAssets = useMemo(() => {
+    const scoped = filterAssets(assets, agencies);
     const ids = new Set(localAgencies.map((a) => a.id));
-    return assets.filter((a) => ids.has(a.agencyId));
-  }, [assets, localAgencies]);
+    return scoped.filter((a) => ids.has(a.agencyId));
+  }, [assets, agencies, localAgencies, filterAssets]);
 
   const localRoads = useMemo(() => {
     if (district === 'All') return roadSegments;

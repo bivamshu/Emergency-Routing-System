@@ -6,16 +6,25 @@ import { useEmergency, useMapState } from '../hooks/useEmergency';
 import { calculateAffectedVillages } from '../engine/hazardEngine';
 import { useGemma } from '../hooks/useGemma';
 import GemmaRecommendation from '../components/emergency/GemmaRecommendation';
+import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
 
 export default function Dashboard() {
   const { allIncidents, selectedIncident, setSelectedIncident, vehicles, villages } =
     useEmergency();
   const { flyToLocation } = useMapState();
   const { ask, confirmAction, loading, error, lastResult } = useGemma();
+  const { briefPrompt, filterIncidents, can } = useAuth();
+  const { settings } = useSettings();
   const [showBrief, setShowBrief] = useState(false);
 
+  const visibleIncidents = useMemo(
+    () => filterIncidents(allIncidents),
+    [filterIncidents, allIncidents]
+  );
+
   const stats = useMemo(() => {
-    const active = allIncidents.filter((i) =>
+    const active = visibleIncidents.filter((i) =>
       ['Active', 'Dispatched', 'En Route'].includes(i.status)
     );
     const availableAmbulances = vehicles.filter(
@@ -24,8 +33,8 @@ export default function Dashboard() {
     const rescueTeams = vehicles.filter(
       (v) => v.type === 'Rescue' || v.type === 'Helicopter'
     ).length;
-    const blockedRoads = allIncidents.length;
-    const affected = allIncidents.flatMap((inc) =>
+    const blockedRoads = visibleIncidents.length;
+    const affected = visibleIncidents.flatMap((inc) =>
       calculateAffectedVillages(inc, villages).filter(
         (v) => v.affected && ['Critical', 'High'].includes(v.risk)
       )
@@ -42,7 +51,7 @@ export default function Dashboard() {
       {
         title: 'ACTIVE EMERGENCIES',
         count: String(active.length),
-        change: `${allIncidents.filter((i) => i.severity === 'Critical').length} critical`,
+        change: `${visibleIncidents.filter((i) => i.severity === 'Critical').length} critical`,
         color: 'text-red-400',
       },
       {
@@ -76,14 +85,12 @@ export default function Dashboard() {
         color: 'text-purple-400',
       },
     ];
-  }, [allIncidents, vehicles, villages]);
+  }, [visibleIncidents, vehicles, villages]);
 
   const runBrief = async () => {
+    if (!can('ask_gemma')) return;
     setShowBrief(true);
-    await ask(
-      'Produce a NEOC morning / surge brief: prioritize open incidents, isolated settlements, and confirmable dispatches. Cite engine options.',
-      { source: 'dashboard-brief' }
-    );
+    await ask(briefPrompt(settings.languageNepali), { source: 'dashboard-brief' });
   };
 
   return (
@@ -118,7 +125,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={runBrief}
-              disabled={loading}
+              disabled={loading || !can('ask_gemma')}
               className="text-[10px] font-bold flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-white disabled:opacity-50"
             >
               <Bot className="w-3 h-3" /> Gemma brief
@@ -136,7 +143,7 @@ export default function Dashboard() {
           )}
 
           <div className="space-y-3">
-            {allIncidents.map((inc) => {
+            {visibleIncidents.map((inc) => {
               const isSelected = selectedIncident?.id === inc.id;
               return (
                 <button

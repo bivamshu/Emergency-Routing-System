@@ -36,11 +36,35 @@ export const EmergencyProvider = ({ children }) => {
   const [personnel, setPersonnel] = useState(PERSONNEL);
   const [roadSegments, setRoadSegments] = useState(ROAD_SEGMENTS);
   const [shelters, setShelters] = useState(SHELTERS);
-  const [warehouses] = useState(WAREHOUSES);
+  const [warehouses, setWarehouses] = useState(WAREHOUSES);
   const [missions, setMissions] = useState(MISSIONS);
   const [fieldReports, setFieldReports] = useState([]);
+  const [timeline, setTimeline] = useState(() =>
+    (MOCK_INCIDENTS || []).flatMap((inc, idx) => [
+      {
+        id: `TL-seed-${inc.id}`,
+        at: new Date(Date.now() - (idx + 1) * 3600000).toISOString(),
+        incidentId: inc.id,
+        agencyId: 'agy-neoc',
+        actor: 'System',
+        type: 'incident_opened',
+        message: `${inc.id} opened — ${inc.type} at ${inc.locationName}`,
+      },
+    ])
+  );
   const [filterSeverity, setFilterSeverity] = useState('All');
-  const [activeRole, setActiveRole] = useState('NEOC'); // NEOC | CDO | HEOC | VOLUNTEER
+  const [activeRole, setActiveRole] = useState('NEOC');
+  const [ingestLog, setIngestLog] = useState([]);
+
+  const appendTimeline = useCallback((event) => {
+    const entry = {
+      id: `TL-${Date.now().toString().slice(-6)}`,
+      at: new Date().toISOString(),
+      ...event,
+    };
+    setTimeline((prev) => [entry, ...prev].slice(0, 200));
+    return entry;
+  }, []);
 
   const selectIncident = useCallback((incidentId) => {
     setIncidents((prevIncidents) => {
@@ -74,8 +98,15 @@ export const EmergencyProvider = ({ children }) => {
 
     setIncidents((prev) => [createdIncident, ...prev]);
     setSelectedIncident(createdIncident);
+    appendTimeline({
+      incidentId: createdIncident.id,
+      agencyId: newIncidentData.agencyId || 'agy-neoc',
+      actor: newIncidentData.actor || 'Dispatcher',
+      type: 'incident_opened',
+      message: `${createdIncident.id} opened — ${createdIncident.type}`,
+    });
     return createdIncident;
-  }, []);
+  }, [appendTimeline]);
 
   const updateIncidentStatus = useCallback((incidentId, status) => {
     setIncidents((prevIncidents) => {
@@ -90,7 +121,13 @@ export const EmergencyProvider = ({ children }) => {
       });
       return updated;
     });
-  }, []);
+    appendTimeline({
+      incidentId,
+      type: 'status_change',
+      actor: 'EOC',
+      message: `${incidentId} status → ${status}`,
+    });
+  }, [appendTimeline]);
 
   const dispatchVehicle = useCallback((vehicleId, incidentId) => {
     setVehicles((prevVehicles) =>
@@ -164,8 +201,16 @@ export const EmergencyProvider = ({ children }) => {
       ...prev,
     ]);
 
+    appendTimeline({
+      incidentId,
+      type: 'dispatch',
+      actor: 'Dispatcher',
+      agencyId: null,
+      message: `Asset ${assetId} dispatched → ${incidentId} (${missionId})`,
+    });
+
     return missionId;
-  }, []);
+  }, [appendTimeline]);
 
   const addFieldReport = useCallback((report) => {
     const entry = {
@@ -203,7 +248,53 @@ export const EmergencyProvider = ({ children }) => {
     }
 
     return entry;
-  }, [addIncident]);
+  }, [addIncident, appendTimeline]);
+
+  const recordIngest = useCallback((kind, detail) => {
+    const row = {
+      id: `ING-${Date.now().toString().slice(-5)}`,
+      at: new Date().toISOString(),
+      kind,
+      detail,
+    };
+    setIngestLog((prev) => [row, ...prev].slice(0, 50));
+    appendTimeline({
+      type: 'ingest',
+      actor: 'IngestAdapter',
+      message: `Ingest ${kind}: ${detail}`,
+    });
+    return row;
+  }, [appendTimeline]);
+
+  const updateShelterOccupancy = useCallback((shelterId, occupied) => {
+    setShelters((prev) =>
+      prev.map((s) =>
+        s.id === shelterId
+          ? {
+              ...s,
+              occupied: Math.max(0, Math.min(s.capacity, Number(occupied))),
+              status:
+                Number(occupied) >= s.capacity
+                  ? 'full'
+                  : Number(occupied) >= s.capacity * 0.85
+                    ? 'near_capacity'
+                    : 'open',
+            }
+          : s
+      )
+    );
+  }, []);
+
+  const adjustWarehouseStock = useCallback((warehouseId, item, delta) => {
+    setWarehouses((prev) =>
+      prev.map((w) => {
+        if (w.id !== warehouseId) return w;
+        const stock = { ...w.stock };
+        stock[item] = Math.max(0, (stock[item] || 0) + delta);
+        return { ...w, stock };
+      })
+    );
+  }, []);
 
   const getContextPacket = useCallback(() => {
     return buildContextPacket({
@@ -291,6 +382,8 @@ export const EmergencyProvider = ({ children }) => {
       warehouses,
       missions,
       fieldReports,
+      timeline,
+      ingestLog,
       filterSeverity,
       activeRole,
       selectIncident,
@@ -299,6 +392,10 @@ export const EmergencyProvider = ({ children }) => {
       dispatchVehicle,
       dispatchAsset,
       addFieldReport,
+      appendTimeline,
+      recordIngest,
+      updateShelterOccupancy,
+      adjustWarehouseStock,
       getContextPacket,
       getOptimizationResult,
       searchRegistry,
@@ -318,6 +415,7 @@ export const EmergencyProvider = ({ children }) => {
       setPersonnel,
       setRoadSegments,
       setShelters,
+      setWarehouses,
       setActiveRole,
     }),
     [
@@ -336,6 +434,8 @@ export const EmergencyProvider = ({ children }) => {
       warehouses,
       missions,
       fieldReports,
+      timeline,
+      ingestLog,
       filterSeverity,
       activeRole,
       selectIncident,
@@ -344,6 +444,10 @@ export const EmergencyProvider = ({ children }) => {
       dispatchVehicle,
       dispatchAsset,
       addFieldReport,
+      appendTimeline,
+      recordIngest,
+      updateShelterOccupancy,
+      adjustWarehouseStock,
       getContextPacket,
       getOptimizationResult,
       searchRegistry,

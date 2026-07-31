@@ -1,8 +1,9 @@
 // src/components/common/Header.jsx
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Send } from 'lucide-react';
+import { Search, Plus, Send, Users } from 'lucide-react';
 import { useEmergency, useMapState } from '../../hooks/useEmergency';
+import { useAuth } from '../../context/AuthContext';
 
 export default function Header() {
   const navigate = useNavigate();
@@ -14,17 +15,24 @@ export default function Header() {
     addIncident,
     dispatchVehicle,
     setSelectedIncident,
+    setActiveRole,
   } = useEmergency();
+  const { user, users, loginAs, can, filterIncidents } = useAuth();
   const { flyToLocation } = useMapState();
   const [query, setQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
   const [toast, setToast] = useState(null);
 
+  const scopedIncidents = useMemo(
+    () => filterIncidents(allIncidents),
+    [filterIncidents, allIncidents]
+  );
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
 
-    const incidentHits = allIncidents
+    const incidentHits = scopedIncidents
       .filter(
         (i) =>
           i.id.toLowerCase().includes(q) ||
@@ -81,23 +89,40 @@ export default function Header() {
       }));
 
     return [...incidentHits, ...villageHits, ...vehicleHits].slice(0, 8);
-  }, [query, allIncidents, villages, vehicles, setSelectedIncident, flyToLocation, navigate]);
+  }, [query, scopedIncidents, villages, vehicles, setSelectedIncident, flyToLocation, navigate]);
 
   const showToast = (message) => {
     setToast(message);
     setTimeout(() => setToast(null), 2800);
   };
 
+  const handleIdentity = (userId) => {
+    const next = loginAs(userId);
+    setActiveRole(next.role);
+    showToast(`Identity: ${next.name} (${next.role})`);
+  };
+
   const handleNewIncident = () => {
+    if (!can('dispatch') && !can('field_report')) {
+      showToast('No permission to create incidents');
+      return;
+    }
+    const loc =
+      user?.district === 'Rasuwa'
+        ? { locationName: 'Manual Report · Rasuwa', coordinates: [28.05, 85.25] }
+        : user?.district === 'Sindhupalchok'
+          ? { locationName: 'Manual Report · Sindhupalchok', coordinates: [27.85, 85.7] }
+          : { locationName: 'Manual Report · Central Nepal', coordinates: [27.9, 85.5] };
     const created = addIncident({
       type: 'Reported Hazard',
       severity: 'High',
       status: 'Active',
-      locationName: 'Manual Report · Central Nepal',
+      ...loc,
       description: 'Dispatcher-reported incident awaiting field verification.',
-      coordinates: [27.9, 85.5],
       impactRadiusKm: 8,
       etaMinutes: 30,
+      actor: user?.name,
+      agencyId: user?.agencyId,
     });
     flyToLocation(created.coordinates, 11);
     showToast(`Created ${created.id}`);
@@ -105,6 +130,10 @@ export default function Header() {
   };
 
   const handleDispatch = () => {
+    if (!can('dispatch')) {
+      showToast('No dispatch permission for this identity');
+      return;
+    }
     if (!selectedIncident) {
       showToast('Select an incident first');
       navigate('/incidents');
@@ -124,8 +153,8 @@ export default function Header() {
   };
 
   return (
-    <header className="h-14 border-b border-slate-800/80 flex items-center justify-between px-6 bg-slate-900/40 backdrop-blur-sm shrink-0 relative">
-      <div className="relative flex items-center w-80">
+    <header className="h-14 border-b border-slate-800/80 flex items-center justify-between px-6 bg-slate-900/40 backdrop-blur-sm shrink-0 relative gap-3">
+      <div className="relative flex items-center w-72 shrink-0">
         <Search className="w-4 h-4 absolute left-3 text-slate-400 z-10" />
         <input
           type="text"
@@ -164,15 +193,31 @@ export default function Header() {
         )}
       </div>
 
-      <div className="flex items-center gap-3 text-xs">
-        <span className="bg-amber-500/10 text-amber-400 px-3 py-1 rounded-full border border-amber-500/20 font-medium">
+      <div className="flex items-center gap-2 text-xs flex-wrap justify-end">
+        <label className="flex items-center gap-1.5 bg-slate-800/60 border border-slate-700 rounded-lg px-2 py-1">
+          <Users className="w-3.5 h-3.5 text-cyan-400" />
+          <select
+            value={user?.id || ''}
+            onChange={(e) => handleIdentity(e.target.value)}
+            className="bg-transparent text-[11px] text-slate-200 focus:outline-none max-w-[180px]"
+            title="Demo identity switcher"
+          >
+            {users.map((u) => (
+              <option key={u.id} value={u.id} className="bg-slate-900">
+                {u.role} — {u.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <span className="bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded-full border border-amber-500/20 font-medium hidden lg:inline">
           Heavy Rain <span className="text-slate-400 text-[10px] ml-1">32mm/hr</span>
         </span>
-        <span className="bg-red-500/10 text-red-400 px-3 py-1 rounded-full border border-red-500/20 font-medium">
+        <span className="bg-red-500/10 text-red-400 px-2.5 py-1 rounded-full border border-red-500/20 font-medium hidden md:inline">
           DISASTER LEVEL: HIGH
         </span>
 
-        <div className="h-4 w-[1px] bg-slate-800 my-auto mx-1" />
+        <div className="h-4 w-[1px] bg-slate-800 my-auto mx-0.5" />
 
         <button
           type="button"
@@ -181,13 +226,15 @@ export default function Header() {
         >
           <Plus className="w-3.5 h-3.5" /> Incident
         </button>
-        <button
-          type="button"
-          onClick={handleDispatch}
-          className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition-colors shadow-lg shadow-blue-600/20"
-        >
-          <Send className="w-3.5 h-3.5" /> Dispatch
-        </button>
+        {can('dispatch') && (
+          <button
+            type="button"
+            onClick={handleDispatch}
+            className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition-colors shadow-lg shadow-blue-600/20"
+          >
+            <Send className="w-3.5 h-3.5" /> Dispatch
+          </button>
+        )}
       </div>
 
       {toast && (

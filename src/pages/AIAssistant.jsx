@@ -6,6 +6,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useGemma } from '../hooks/useGemma';
 import { CONTEXT_PACKET_SCHEMA_VERSION } from '../api/contextPacket';
 import GemmaRecommendation from '../components/emergency/GemmaRecommendation';
+import { useAuth } from '../context/AuthContext';
 
 const SUGGESTED_PROMPTS = [
   'Three villages are isolated after a landslide. We have two ambulances, one helicopter, and one bulldozer. What should we do first?',
@@ -21,6 +22,7 @@ export default function AIAssistant() {
   const { settings } = useSettings();
   const { ask, confirmAction, loading, error, lastResult, status, refreshStatus } =
     useGemma();
+  const { briefPrompt, can, user } = useAuth();
 
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
@@ -36,7 +38,8 @@ export default function AIAssistant() {
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
-    const q = SUGGESTED_PROMPTS[0];
+    if (!can('ask_gemma')) return;
+    const q = briefPrompt(settings.languageNepali) || SUGGESTED_PROMPTS[0];
     const time = new Date().toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -46,7 +49,7 @@ export default function AIAssistant() {
       {
         id: 1,
         sender: 'system',
-        text: `Gemma decision support ready (packet ${CONTEXT_PACKET_SCHEMA_VERSION}). Focus ${selectedIncident?.id || 'none'} · ${allIncidents.length} incidents · ${assets.length} registry assets.`,
+        text: `Gemma decision support ready (packet ${CONTEXT_PACKET_SCHEMA_VERSION}). Identity ${user?.role || '—'} · Focus ${selectedIncident?.id || 'none'} · ${allIncidents.length} incidents · ${assets.length} registry assets.`,
         time,
       },
     ]);
@@ -112,6 +115,14 @@ export default function AIAssistant() {
   };
 
   const latestPacket = getContextPacket();
+
+  if (!can('ask_gemma')) {
+    return (
+      <div className="p-6 text-xs text-amber-300">
+        This identity cannot ask Gemma. Switch to NEOC, CDO, or HEOC in the header.
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-full bg-slate-950 font-sans text-slate-100 overflow-hidden relative">

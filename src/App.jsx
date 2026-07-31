@@ -22,6 +22,10 @@ import VolunteerReport from './pages/cop/VolunteerReport';
 import ResourceRegistry from './pages/cop/ResourceRegistry';
 import OptimizationBoard from './pages/cop/OptimizationBoard';
 import AuditLog from './pages/cop/AuditLog';
+import IngestConsole from './pages/cop/IngestConsole';
+import LogisticsBoard from './pages/cop/LogisticsBoard';
+import ProvincialBoard from './pages/cop/ProvincialBoard';
+import EocTimeline from './pages/cop/EocTimeline';
 
 export default function App() {
   return (
@@ -44,10 +48,14 @@ export default function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/neoc" element={<NeocDashboard />} />
             <Route path="/district" element={<DistrictBoard />} />
+            <Route path="/provincial" element={<ProvincialBoard />} />
             <Route path="/health-board" element={<HealthBoard />} />
             <Route path="/volunteer-report" element={<VolunteerReport />} />
             <Route path="/registry" element={<ResourceRegistry />} />
             <Route path="/optimization" element={<OptimizationBoard />} />
+            <Route path="/logistics" element={<LogisticsBoard />} />
+            <Route path="/ingest" element={<IngestConsole />} />
+            <Route path="/timeline" element={<EocTimeline />} />
             <Route path="/audit" element={<AuditLog />} />
           </Routes>
           <DemoWalkthrough />

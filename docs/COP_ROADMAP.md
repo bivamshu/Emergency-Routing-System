@@ -247,20 +247,21 @@ Deliverables:
 
 ---
 
-### Phase 4 — Multi-agency COP & live feeds
+### Phase 4 — Multi-agency COP & live feeds *(complete)*
 
 **Goal:** Approach NEOC usefulness beyond a demo.
 
-1. AuthN/AuthZ by agency and role (MoHA/NEOC vs district vs hospital vs volunteer)
-2. Ingest adapters (even if CSV/API stubs first): hospital capacity, fleet GPS, road reports
-3. Provincial / district scoped maps and queues
-4. Shelter & warehouse logistics views
-5. Inter-EOC shared incident IDs and status timeline
-6. Offline-friendly field reporting for wards / volunteers
+1. AuthN/AuthZ by agency and role (MoHA/NEOC vs district vs hospital vs volunteer) — [x]
+2. Ingest adapters (even if CSV/API stubs first): hospital capacity, fleet GPS, road reports — [x]
+3. Provincial / district scoped maps and queues — [x]
+4. Shelter & warehouse logistics views — [x]
+5. Inter-EOC shared incident IDs and status timeline — [x]
+6. Offline-friendly field reporting for wards / volunteers — [x]
 
-**Gemma in Phase 4:** Role-aware briefs (“District CDO summary” vs “NEOC national surge brief”); multilingual (EN / नेपाली) per settings.
+**Gemma in Phase 4:** Role-aware briefs (“District CDO summary” vs “NEOC national surge brief”); multilingual (EN / नेपाली) per settings. — [x]
 
-**Exit criteria:** Dual-agency tabletop exercise using the COP instead of only WhatsApp/spreadsheets for the scenario.
+**Exit criteria:** Dual-agency tabletop exercise using the COP instead of only WhatsApp/spreadsheets for the scenario.  
+**Record:** [`PHASE_4_COMPLETION.md`](./PHASE_4_COMPLETION.md)
 
 ---
 

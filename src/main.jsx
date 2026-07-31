@@ -7,19 +7,22 @@ import { EmergencyProvider } from './context/EmergencyContext.jsx';
 import { MapProvider } from './context/MapContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import { AuditProvider } from './context/AuditContext.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <SettingsProvider>
-        <EmergencyProvider>
-          <MapProvider>
-            <AuditProvider>
-              <App />
-            </AuditProvider>
-          </MapProvider>
-        </EmergencyProvider>
+        <AuthProvider>
+          <EmergencyProvider>
+            <MapProvider>
+              <AuditProvider>
+                <App />
+              </AuditProvider>
+            </MapProvider>
+          </EmergencyProvider>
+        </AuthProvider>
       </SettingsProvider>
     </BrowserRouter>
   </React.StrictMode>
