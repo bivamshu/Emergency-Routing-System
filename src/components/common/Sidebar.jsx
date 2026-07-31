@@ -1,25 +1,34 @@
 // src/components/common/Sidebar.jsx
 import React from 'react';
+import { NavLink } from 'react-router-dom';
 import { 
-  LayoutDashboard, Map, AlertTriangle, Truck, 
-  Building2, Box, BarChart3, Bot, Settings, ShieldAlert 
+  LayoutDashboard, 
+  Map, 
+  AlertTriangle, 
+  Truck, 
+  Building2, 
+  Box, 
+  BarChart3, 
+  Bot, 
+  Settings, 
+  ShieldAlert 
 } from 'lucide-react';
 
 const navItems = [
-  { name: 'Dashboard', icon: LayoutDashboard, active: true },
-  { name: 'Live Map', icon: Map },
-  { name: 'Incidents', icon: AlertTriangle, badge: '5' },
-  { name: 'Vehicles', icon: Truck },
-  { name: 'Hospitals', icon: Building2 },
-  { name: 'Resources', icon: Box },
-  { name: 'Analytics', icon: BarChart3 },
-  { name: 'AI Assistant', icon: Bot },
-  { name: 'Settings', icon: Settings },
+  { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+  { name: 'Live Map', path: '/live-map', icon: Map },
+  { name: 'Incidents', path: '/incidents', icon: AlertTriangle, badge: '5' },
+  { name: 'Vehicles', path: '/vehicles', icon: Truck },
+  { name: 'Hospitals', path: '/hospitals', icon: Building2 },
+  { name: 'Resources', path: '/resources', icon: Box },
+  { name: 'Analytics', path: '/analytics', icon: BarChart3 },
+  { name: 'AI Assistant', path: '/ai-assistant', icon: Bot },
+  { name: 'Settings', path: '/settings', icon: Settings },
 ];
 
 export default function Sidebar() {
   return (
-    <aside className="w-64 border-r border-slate-800 bg-slate-900/60 flex flex-col justify-between p-4 shrink-0">
+    <aside className="w-64 border-r border-slate-800 bg-slate-900/60 flex flex-col justify-between p-4 shrink-0 h-full">
       <div>
         {/* Brand Header */}
         <div className="flex items-center gap-3 mb-8 px-2">
@@ -35,13 +44,16 @@ export default function Sidebar() {
         {/* Navigation List */}
         <nav className="space-y-1">
           {navItems.map((item) => (
-            <button
+            <NavLink
               key={item.name}
-              className={`flex items-center justify-between w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                item.active 
-                  ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm' 
-                  : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
-              }`}
+              to={item.path}
+              className={({ isActive }) =>
+                `flex items-center justify-between w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  isActive 
+                    ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-sm' 
+                    : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+                }`
+              }
             >
               <div className="flex items-center gap-3">
                 <item.icon className="w-4 h-4" />
@@ -52,7 +64,7 @@ export default function Sidebar() {
                   {item.badge}
                 </span>
               )}
-            </button>
+            </NavLink>
           ))}
         </nav>
       </div>
